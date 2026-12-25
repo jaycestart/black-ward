@@ -10,7 +10,7 @@ export function bindInput(cv, isPlaying) {
     if (e.ctrlKey && e.code !== 'ControlLeft') return; const c = e.code; K[c] = true;
     if (/Arrow|Space|Tab/.test(c)) e.preventDefault();
     if (e.repeat) return;
-    if (c === 'KeyF') fire('torch'); if (c === 'KeyE' || c === 'Space') fire('use'); if (c === 'Escape' || c === 'KeyP') fire('pause'); if (c === 'Enter') fire('ok');
+    if (c === 'KeyF') fire('torch'); if (c === 'KeyM' || c === 'Tab') { fire('map'); e.preventDefault?.(); } if (c === 'KeyE' || c === 'Space') fire('use'); if (c === 'Escape' || c === 'KeyP') fire('pause'); if (c === 'Enter') fire('ok');
     if (/^Digit\d$|^Numpad\d$/.test(c)) fire('n' + c.slice(-1)); if (c === 'Backspace') fire('back');
   });
   addEventListener('keyup', e => { K[e.code] = false; });
@@ -27,7 +27,7 @@ export function bindInput(cv, isPlaying) {
     e.preventDefault();
     for (const t of e.changedTouches) {
       const b = hitBtn(t);
-      if (b) { btn[t.identifier] = b.id; b.classList.add('on'); if (b.id === 'tRun') inp.sprint = true; else if (b.id === 'tCrouch') { inp.tCrouch = !inp.tCrouch; b.classList.toggle('lit', inp.tCrouch); } else if (b.id === 'tTorch') fire('torch'); else if (b.id === 'tUse') fire('use'); else if (b.id === 'tPause') fire('pause'); continue; }
+      if (b) { btn[t.identifier] = b.id; b.classList.add('on'); if (b.id === 'tRun') inp.sprint = true; else if (b.id === 'tCrouch') { inp.tCrouch = !inp.tCrouch; b.classList.toggle('lit', inp.tCrouch); } else if (b.id === 'tTorch') fire('torch'); else if (b.id === 'tUse') fire('use'); else if (b.id === 'tPause') fire('pause'); else if (b.id === 'tMap') fire('map'); continue; }
       if (t.clientX < innerWidth * .45 && jId === null) { jId = t.identifier; jx = t.clientX; jy = t.clientY; joy.style.left = jx + 'px'; joy.style.top = jy + 'px'; joy.style.display = 'block'; knob.style.transform = ''; }
       else if (lId === null) { lId = t.identifier; lx = t.clientX; ly = t.clientY; }
     }
@@ -60,7 +60,7 @@ export function pollInput(dt) {
       mx += dz(ax[0] || 0) + (B(15) ? 1 : 0) - (B(14) ? 1 : 0); mz += -dz(ax[1] || 0) + (B(12) ? 1 : 0) - (B(13) ? 1 : 0);
       inp.dx += dz(ax[2] || 0) * dt * 900; inp.dy += dz(ax[3] || 0) * dt * 600;
       padRun = B(7) || B(5) || B(10); padCrouch = B(6) || B(4);
-      if (hit(3)) fire('torch'); if (hit(0) || hit(2)) fire('use'); if (hit(0)) fire('ok'); if (hit(9)) fire('pause'); if (hit(1)) fire('back');
+      if (hit(3)) fire('torch'); if (hit(0) || hit(2)) fire('use'); if (hit(0)) fire('ok'); if (hit(9)) fire('pause'); if (hit(8)) fire('map'); if (hit(1)) fire('back');
       if (hit(12)) fire('up'); if (hit(13)) fire('down'); if (hit(14)) fire('left'); if (hit(15)) fire('right');
       prev = now;
     }

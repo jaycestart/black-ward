@@ -35,3 +35,9 @@ button:hover,button.sel{background:#2a1010;border-color:#a33}
 .tb.on,.tb.lit{background:rgba(140,30,30,.45)}
 #tRun{right:4%;bottom:10%;width:92px;height:92px}#tUse{right:17%;bottom:6%}#tCrouch{right:4%;bottom:30%}#tTorch{right:16%;bottom:24%}#tPause{right:3%;top:3%;width:52px;height:52px}
 body.touch #dot{width:6px;height:6px}
+#map{background:rgba(0,0,0,.88);z-index:9}
+.mapbox{display:flex;flex-direction:column;align-items:center;gap:10px;color:#cfc6ae;font-family:"Malgun Gothic",sans-serif}
+#mapT{font-size:16px;letter-spacing:2px}
+#mapC{background:#0b0b0a;border:1px solid #333;box-shadow:0 0 40px #000}
+.mapbox small{font-size:12px;color:#8c8577}.mapbox .goal{color:#ff4a36}.mapbox .lk{color:#b8362c}.mapbox .hd{color:#4c6a7a}.mapbox .me{color:#fff}
+#tMap{right:3%;top:calc(3% + 64px);width:52px;height:52px;font-size:13px}

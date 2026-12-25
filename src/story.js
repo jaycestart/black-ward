@@ -93,7 +93,7 @@ export class Story {
       G.addInter({lv: lvn, p: V(d.cx, 1.1, d.cz), r: 1.7, label: () => d.lock && !d.unlocked ? (d.lock === 'code' ? '잠긴 문 — 번호 자물쇠' : '잠긴 문') + (d.name ? ` (${d.name})` : '') : (d.want > .5 ? '문 닫기' : '문 열기') + (d.name ? ` · ${d.name}` : ''),
         use: async () => {
           if (d.lock && !d.unlocked) {
-            if (d.lock === 'code') { const ok = await G.keypad(this.code); if (ok) { d.unlocked = 1; d.led.material = d.led.material.clone(); d.led.material.color.set(0x10ff40); this.openDoor(d); G.checkpoint('office'); G.objective('원장실을 뒤져라'); } return; }
+            if (d.lock === 'code') { const ok = await G.keypad(this.code); if (ok) { d.unlocked = 1; G.flags.office = 1; d.led.material = d.led.material.clone(); d.led.material.color.set(0x10ff40); this.openDoor(d); G.checkpoint('office'); G.objective('원장실을 뒤져라'); } return; }
             if (d.lock === 'key' && G.inv.key) { d.unlocked = 1; this.openDoor(d); return; }
             S.rattle(V(d.cx, 1, d.cz)); G.P.noise = 5;
             if (d.lock === 'key') { G.say('잠겨 있다. 열쇠가 필요하다.'); if (!G.flags.stairTried) { G.flags.stairTried = 1; if (!G.flags.knowChart) G.objective('계단 열쇠를 찾아라 — 간호사실을 뒤져라'); } }
@@ -121,6 +121,7 @@ export class Story {
     G.P.hasTorch = !!G.inv.torch; G.P.torch = G.P.hasTorch;
     this.riding = 0; this.going = 0; G.P.frozen = false;
     if (G.lvName === 'F4') {
+      if (G.flags.office) { const d = G.LV.F4.doors.find(q => q.lock === 'code'); d.unlocked = 1; }
       if (G.flags.patient) this.startAngel(true); else this.placePatient();
       if (name === 'key' || G.inv.key) { this.chaseF4(true); }
       if (name === 'start') { G.objective('손전등을 찾아라'); }
@@ -149,6 +150,25 @@ export class Story {
     c.obj.visible = true; c.pose.headUp = .2; c.lookW = .7;
     G.objective(`원장실 문을 열어라 (번호 ${this.code})`, 8);
     G.checkpoint('chart');
+  }
+  // 지도에 찍을 목표 자리
+  goals() {
+    const G = this.G, F = G.flags, I = G.inv, out = [], at = (lv, x, z) => out.push({lv, x, z});
+    const item = k => this.items.find(i => i.key === k);
+    if (G.lvName === 'F4') {
+      if (!F.torch) at('F4', 4.5, 1.5);
+      else if (!F.knowChart && !F.chart) at('F4', 36.2, 8.1);
+      else if (!F.chart) at('F4', 18.6, 3.6);
+      else if (!F.office) at('F4', 29, 14);
+      else if (!I.key) at('F4', 28.6, 19.8);
+      else at('F4', 38.5, 19);
+    } else {
+      if (!F.n_b1) at('B1', 44.5, 5.6);
+      else if (G.powerOn || F.power) at('B1', 23.5, 30);
+      else if ((I.fuse || 0) < 3) { for (const k of ['f_boiler', 'f_laundry']) if (!F[k]) { const m = item(k).m.position; at('B1', m.x, m.z); } if (!F.f_morgue) { const p = this.drawer.getWorldPosition(V()); at('B1', p.x, p.z + .6); } }
+      else { const gp = this.gen.position; at('B1', gp.x, gp.z + .8); }
+    }
+    return out;
   }
   chaseF4(restore) {
     const G = this.G; G.flags.chase = 1; this.angel.on = false; G.C.patient.obj.visible = false;
@@ -206,7 +226,7 @@ export class Story {
       S.alarm(10); S.hum(14); G.objective('화물 엘리베이터로!', 8); G.checkpoint('power');
       this.eOpenWant = 1; S.ding();
       // 키다리가 소리를 듣고 달려온다
-      const c = G.C.long; if (!this.hunt.on) { const p = this.farCell(18); this.startHunt(p, 'chase', 3.4); } else { this.hunt.st = 'chase'; this.hunt.known = true; this.hunt.speedMul = 3.4; }
+      const c = G.C.long; if (!this.hunt.on) { const p = this.farCell(18); this.startHunt(p, 'chase', 2.8); } else { this.hunt.st = 'chase'; this.hunt.known = true; this.hunt.speedMul = 2.8; }
       await G.wait(.8); S.scream(G.C.long.obj.position.clone().setY(2), 2);
     })();
   }
@@ -242,21 +262,22 @@ export class Story {
     const dist = Math.hypot(P.pos.x - o.position.x, P.pos.z - o.position.z), eye = o.position.clone().setY(2.1);
     // 보기: 정면 반원, 숨지 않았을 때. 손전등을 켜면 멀리서도 들킨다.
     const fw = V(Math.sin(o.rotation.y), 0, Math.cos(o.rotation.y)), to = V(P.pos.x - o.position.x, 0, P.pos.z - o.position.z).normalize();
-    const range = P.torch ? 17 : P.crouchK > .5 ? 5 : 10;
+    const range = P.torch ? 11 : P.crouchK > .5 ? 3.5 : 7;
     h.see = !P.hidden && dist < range && (fw.dot(to) > -.1 || dist < 2.5) && L.los(eye, G.cam.position);
     const heard = !P.hidden && P.noise > 0 && dist < P.noise * (L.los(eye, G.cam.position) ? 1.2 : .7);
     if (h.see || (h.st === 'chase' && h.known && dist < 3)) { if (h.st !== 'chase') { S.scream(eye, 1.3); G.P.shake = .3; } h.st = 'chase'; h.last.copy(P.pos); h.lostT = 0; }
     else if (heard && h.st !== 'chase') { h.st = 'hear'; h.last.copy(P.pos); h.pathT = 0; }
-    if (h.st === 'chase' && !h.see) { h.lostT += dt; if (h.lostT > (G.powerOn ? 9 : 3.5)) { h.st = 'search'; h.searchT = 6; S.growl(eye, 1.5); } else if (G.powerOn && !P.hidden) h.last.copy(P.pos); }
+    if (h.st === 'chase' && !h.see) { h.lostT += dt; if (h.lostT > (G.powerOn ? 5 : 2.2)) { h.st = 'search'; h.searchT = 6; S.growl(eye, 1.5); } else if (G.powerOn && !P.hidden) h.last.copy(P.pos); }
     // 숨는 걸 봤다면 그 사물함으로
-    let target = null, speed = 1.15;
-    if (h.sawHide && P.hidden === h.sawHide) { target = V(h.sawHide.x + Math.sin(h.sawHide.r) * .8, 0, h.sawHide.z + Math.cos(h.sawHide.r) * .8); speed = 2.6; if (o.position.distanceTo(target) < .5) { h.sawHide.open = 1; G.kill('long'); return; } }
-    else if (h.st === 'chase') { target = h.see ? P.pos : h.last; speed = h.speedMul || (G.powerOn ? 3.4 : 3.15); }
-    else if (h.st === 'hear') { target = h.last; speed = 1.9; if (o.position.distanceTo(h.last) < .8) { h.st = 'search'; h.searchT = 4; } }
+    let target = null, speed = 1.0;
+    if (h.sawHide && P.hidden === h.sawHide) { target = V(h.sawHide.x + Math.sin(h.sawHide.r) * .8, 0, h.sawHide.z + Math.cos(h.sawHide.r) * .8); speed = 2.0; if (o.position.distanceTo(target) < .5) { h.sawHide.open = 1; G.kill('long'); return; } }
+    else if (h.st === 'chase') { target = h.see ? P.pos : h.last; speed = h.speedMul || (G.powerOn ? 2.8 : 2.5); }
+    else if (h.st === 'hear') { target = h.last; speed = 1.5; if (o.position.distanceTo(h.last) < .8) { h.st = 'search'; h.searchT = 4; } }
     else if (h.st === 'search') { h.searchT -= dt; speed = 0; if (h.searchT < 0) { h.st = 'patrol'; h.wp = null; } }
     if (h.st === 'patrol') { if (!h.wp || o.position.distanceTo(h.wp) < .8) { h.idleT = R() < .4 ? 2 + R() * 3 : 0; h.wp = this.farCell(0); for (let i = 0; i < 6 && h.wp.distanceTo(P.pos) > 22; i++) h.wp = this.farCell(0); } target = h.wp; speed = h.idleT > 0 ? 0 : 1.15; h.idleT -= dt; }
     if (P.hidden && !h.sawHide && h.st === 'chase') { h.st = 'search'; h.searchT = 5; }
     // 움직이기
+    if (G.grace > 0) speed = 0;
     if (target && speed > 0) {
       h.pathT -= dt; if (h.pathT < 0 || !h.path.length) { h.path = this.bfs(o.position, target) || []; h.path.shift(); h.pathT = h.st === 'chase' ? .3 : 1; }
       let goal = h.path[0] || target; if (h.st === 'chase' && h.see && dist < 4) goal = P.pos;
@@ -275,7 +296,7 @@ export class Story {
     c.pose.lean = speed > 2.5 ? .35 : 0; c.look = G.cam.position; c.lookW = h.st === 'chase' ? .8 : 0;
     // 숨소리·으르렁
     h.vT = (h.vT || 2) - dt; if (h.vT < 0) { h.vT = 3 + R() * 5; if (h.st === 'chase') S.growl(eye, 1.2); else if (R() < .6) S.breath(eye, 1.2); else S.clicks(eye, 5); }
-    if (dist < .95 && !P.hidden && G.state === 'play') G.kill('long');
+    if (dist < .8 && !P.hidden && G.state === 'play' && !(G.grace > 0)) G.kill('long');
     G.tension = Math.max(G.tension, h.st === 'chase' ? 1 : Math.max(0, 1 - dist / 14) * (h.st === 'hear' ? .8 : .55));
   }
 
@@ -286,12 +307,12 @@ export class Story {
     c.look = G.cam.position;
     if (!vis && dist > 1) {
       a.pathT -= dt; if (a.pathT < 0 || !a.path.length) { a.path = this.bfs(o.position, P.pos) || []; a.path.shift(); a.pathT = .5; }
-      const goal = a.path[0] || P.pos, dx = goal.x - o.position.x, dz = goal.z - o.position.z, dl = Math.hypot(dx, dz), sp = dist > 12 ? 2.4 : 1.25;
+      const goal = a.path[0] || P.pos, dx = goal.x - o.position.x, dz = goal.z - o.position.z, dl = Math.hypot(dx, dz), sp = G.grace > 0 ? 0 : dist > 12 ? 1.5 : .75;
       if (dl < .2 && a.path.length) a.path.shift();
       if (dl > .01) { const st = Math.min(dl, sp * dt); o.position.x += dx / dl * st; o.position.z += dz / dl * st; o.rotation.y = Math.atan2(dx, dz); a.sq -= st; if (a.sq < 0) { a.sq = 1.6 + R() * 2; S.squeak(o.position.clone().setY(.4)); } }
       a.moved = true;
     } else if (vis && a.moved) { a.moved = false; if (dist < 4) { G.silence = .4; S.creak(o.position.clone().setY(1), .4); } c.twT.setFromEuler(new THREE.Euler((R() - .5) * .6, (R() - .5) * .8, (R() - .5) * .8)); }
-    if (dist < .95 && G.state === 'play') G.kill('patient');
+    if (dist < .8 && G.state === 'play' && !(G.grace > 0)) G.kill('patient');
     G.tension = Math.max(G.tension, Math.max(0, 1 - dist / 7) * .7);
   }
 

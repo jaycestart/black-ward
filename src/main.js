@@ -98,6 +98,42 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
 
   // ---------- 쪽지·자물쇠 화면 ----------
   G.modal = null;
+  // ---------- 지도 ----------
+  const roomLabels = L => {
+    const out = [], g = L.g;
+    const wide = y => { if (!g[y]) return 99; let n = 0; for (let c = 0; c < g[y].length; c++) if (g[y][c] !== '#') n++; return n; };
+    for (const d of L.def.doors) { if (d.dir !== 'z') continue; const s = wide(d.y - 2) < wide(d.y + 2) ? -1 : 1;
+      let n = 0, y = d.y + s; while (g[y] && g[y][d.x] !== '#' && g[y][d.x] !== 'D' && n < 40) { n++; y += s; }
+      out.push({t: d.name, x: d.x + .5, z: d.y + s * (n / 2) + .5, lock: d.lock}); }
+    if (L.def.name === 'F4') out.push({t: '간호사실', x: 38, z: 6}, {t: '엘리베이터(멈춤)', x: 4.6, z: 12.5});
+    else out.push({t: '화물 엘리베이터', x: 23.5, z: 28});
+    return out;
+  };
+  G.drawMap = () => {
+    const L = G.lv, g = L.g, GW = g[0].length, GH = g.length, cv = $('mapC'), k = Math.min(innerWidth * .92 / GW, innerHeight * .78 / GH);
+    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = GW * k * dpr; cv.height = GH * k * dpr; cv.style.width = GW * k + 'px'; cv.style.height = GH * k + 'px';
+    const x = cv.getContext('2d'); x.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); x.clearRect(0, 0, GW, GH);
+    for (let z = 0; z < GH; z++) for (let c = 0; c < GW; c++) { const v = g[z][c]; if (v === '#') continue; x.fillStyle = v === 'E' ? '#3a3a30' : '#2b2a27'; x.fillRect(c, z, 1.02, 1.02); }
+    // 벽 테두리
+    x.strokeStyle = '#8c8577'; x.lineWidth = .12; x.beginPath();
+    const open = (c, z) => g[z] && g[z][c] !== undefined && g[z][c] !== '#';
+    for (let z = 0; z < GH; z++) for (let c = 0; c < GW; c++) if (open(c, z)) { if (!open(c, z - 1)) { x.moveTo(c, z); x.lineTo(c + 1, z); } if (!open(c, z + 1)) { x.moveTo(c, z + 1); x.lineTo(c + 1, z + 1); } if (!open(c - 1, z)) { x.moveTo(c, z); x.lineTo(c, z + 1); } if (!open(c + 1, z)) { x.moveTo(c + 1, z); x.lineTo(c + 1, z + 1); } }
+    x.stroke();
+    for (const d of L.doors) { const locked = d.lock && !d.unlocked; x.fillStyle = locked ? '#b8362c' : '#9a7a4a'; x.fillRect(d.cx - .5, d.cz - .5, 1, 1); }
+    for (const h of L.hides || []) { x.fillStyle = '#4c6a7a'; x.fillRect(h.x - .3, h.z - .3, .6, .6); }
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '0.9px "Malgun Gothic", sans-serif';
+    for (const r of roomLabels(L)) { x.fillStyle = r.lock ? '#d77a6e' : '#cfc6ae'; x.fillText(r.t + (r.lock === 'code' ? ' 🔢' : r.lock === 'key' ? ' 🔑' : r.lock === 'jam' ? ' ✕' : ''), r.x, r.z); }
+    // 목표
+    const pulse = .7 + Math.sin(performance.now() / 180) * .3;
+    for (const q of story.goals()) if (q.lv === G.lvName) { x.strokeStyle = `rgba(255,70,50,${pulse})`; x.lineWidth = .22; x.beginPath(); x.arc(q.x, q.z, .9, 0, 7); x.stroke(); x.fillStyle = '#ff4a36'; x.beginPath(); x.arc(q.x, q.z, .3, 0, 7); x.fill(); }
+    // 나
+    x.save(); x.translate(P.pos.x, P.pos.z); x.rotate(-P.yaw + Math.PI); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, .75); x.lineTo(.45, -.45); x.lineTo(0, -.2); x.lineTo(-.45, -.45); x.closePath(); x.fill(); x.restore();
+    $('mapT').textContent = (G.lvName === 'F4' ? '4층 병동' : '지하 1층') + '  ·  ' + (G.curObj || '');
+  };
+  G.openMap = () => { if (G.modal || G.state !== 'play') return; G.modal = 'map'; show('map'); document.exitPointerLock?.(); S.pickup(); G.drawMap(); };
+  G.closeMap = () => { if (G.modal !== 'map') return; show('map', false); G.modal = null; lockPointer(); };
+  $('map').onclick = () => G.closeMap();
+  $('pmap').onclick = () => { pause(false); setTimeout(() => G.openMap(), 50); };
   G.note = txt => new Promise(res => { G.modal = 'note'; $('noteT').textContent = txt; show('note'); document.exitPointerLock?.(); S.pickup(); const close = () => { show('note', false); G.modal = null; $('note').onclick = null; lockPointer(); res(); }; G.closeModal = close; $('note').onclick = close; });
   G.keypad = code => new Promise(res => {
     G.modal = 'pad'; let s = ''; const D = $('padD'), K = $('padK'); show('pad'); document.exitPointerLock?.(); K.innerHTML = '';
@@ -130,7 +166,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   };
   G.respawn = async () => {
     const cp = G.cp; G.fade(1, .01); P.dead = false; P.hidden = null; $('slats').classList.remove('on'); G.inv = JSON.parse(JSON.stringify(cp.inv)); G.flags = JSON.parse(JSON.stringify(cp.flags));
-    G.setLevel(cp.lv); G.placePlayer(cp.pos, cp.yaw); story.restore(cp.name); G.state = 'play'; lockPointer(); await G.wait(.3); G.fade(0, 1.2);
+    G.setLevel(cp.lv); G.placePlayer(cp.pos, cp.yaw); story.restore(cp.name); G.grace = 4; G.state = 'play'; lockPointer(); await G.wait(.3); G.fade(0, 1.2);
   };
   G.win = async () => { G.state = 'end'; document.exitPointerLock?.(); const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60); $('endT').innerHTML = `걸린 시간 ${m}분 ${s}초 · 죽은 횟수 ${G.deaths}번<br>엘리베이터 문이 열리자 차가운 밤공기가 들어왔다.<br>등 뒤에서, 아주 멀리, 무언가 계단을 오르는 소리가 났다.`; localStorage.removeItem('bw_save'); show('end'); };
 
@@ -142,9 +178,12 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   const step = dt => {
     G.t += dt; pollInput(dt);
     for (const e of [...G.events]) if (G.t >= e.t) { G.events.splice(G.events.indexOf(e), 1); e.r(); }
-    if (G.modal) { for (const a of ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'back', 'pause', 'up', 'down', 'left', 'right', 'ok', 'use']) if (took(a)) { if (G.modal === 'pad') G.padKey(a); else if (G.modal === 'note' && /use|pause|ok|back/.test(a)) G.closeModal(); } }
+    if (G.modal) { for (const a of ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'back', 'pause', 'up', 'down', 'left', 'right', 'ok', 'use', 'map']) if (took(a)) { if (G.modal === 'map') { if (/use|pause|ok|back|map/.test(a)) G.closeMap(); } else if (G.modal === 'pad') G.padKey(a); else if (G.modal === 'note' && /use|pause|ok|back/.test(a)) G.closeModal(); } }
     if (took('pause') && !G.modal) { if (G.state === 'play') pause(true); else if (G.state === 'pause') pause(false); }
     const playing = G.state === 'play' && !G.modal;
+    if (playing && G.grace > 0) G.grace -= dt;
+    if (playing && took('map')) G.openMap();
+    if (G.modal === 'map') G.drawMap();
     if (G.state === 'play') G.playT += dt;
     // 시선
     const sens = .0022 * inp.sens;
@@ -155,8 +194,8 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     if (playing && !P.hidden && !P.frozen) {
       const crouch = inp.crouch; P.crouchK += ((crouch ? 1 : 0) - P.crouchK) * Math.min(1, dt * 8);
       const moving = Math.abs(inp.mx) + Math.abs(inp.mz) > .05, run = inp.run && moving && !crouch && P.stam > .02 && inp.mz > -.2;
-      P.stam = THREE.MathUtils.clamp(P.stam + (run ? -dt / 7 : dt / 4.5), 0, 1); if (P.stam < .02) P.tired = 2.5; if (P.tired > 0) P.tired -= dt;
-      speed = crouch ? 1.15 : run && !(P.tired > 0) ? 3.9 : 2.05;
+      P.stam = THREE.MathUtils.clamp(P.stam + (run ? -dt / 12 : dt / 3.5), 0, 1); if (P.stam < .02) P.tired = 1.5; if (P.tired > 0) P.tired -= dt;
+      speed = crouch ? 1.3 : run && !(P.tired > 0) ? 4.2 : 2.3;
       const s = Math.sin(P.yaw), c = Math.cos(P.yaw), wx = (-s * inp.mz + c * inp.mx) * speed, wz = (-c * inp.mz - s * inp.mx) * speed;
       P.vel.x += (wx - P.vel.x) * Math.min(1, dt * 10); P.vel.z += (wz - P.vel.z) * Math.min(1, dt * 10);
       const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
