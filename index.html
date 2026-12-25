@@ -11,12 +11,17 @@
 <div id="tui"><div id="joy"><i id="knob"></i></div>
  <div class="tb" id="tRun">달리기</div><div class="tb" id="tCrouch">숙이기</div><div class="tb" id="tTorch">손전등</div><div class="tb" id="tUse">손</div><div class="tb" id="tPause">Ⅱ</div><div class="tb" id="tMap">지도</div></div>
 <div id="warn" class="scr"><div class="box"><h2>주의</h2><p>이 게임에는 <b>갑자기 놀라게 하는 장면</b>, 큰 소리, 피, 그리고 <b>빠르게 깜빡이는 빛</b>이 나옵니다.<br>빛에 민감하거나 심장이 약하다면 하지 마세요.</p><p class="dim">헤드폰을 쓰면 소리가 어디서 나는지 들립니다.</p><button id="warnOk">알겠습니다</button></div></div>
-<div id="title" class="scr hidden"><div class="box"><h1>검은 병동</h1><p class="dim">정전된 폐병원. 엘리베이터는 멈췄고, 무언가 복도를 걷고 있다.</p><button id="start">시작</button><button id="cont" class="hidden">이어하기</button>
+<div id="title" class="scr hidden"><div class="box"><h1>검은 병동</h1><p class="dim">정전된 폐병원. 엘리베이터는 멈췄고, 무언가 복도를 걷고 있다.</p><button id="start">시작</button><button id="cont" class="hidden">이어하기</button><button id="coopBtn">같이 하기</button>
  <div class="keys"><b>WASD</b> 이동 · <b>마우스/화살표</b> 둘러보기 · <b>Shift</b> 달리기 · <b>C</b> 숙이기 · <b>F</b> 손전등 · <b>E</b> 줍기·열기·숨기 · <b>M</b> 지도 · <b>Esc</b> 멈춤<br>컨트롤러·태블릿도 됩니다</div>
  <label class="opt">밝기 <input id="gam" type="range" min="0.6" max="1.8" step="0.05" value="1"></label><label class="opt">소리 <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label></div></div>
-<div id="pause" class="scr hidden"><div class="box"><h2>멈춤</h2><div id="inv"></div><button id="resume">계속</button><button id="pmap">지도 보기</button><button id="restart">마지막 저장 지점부터</button>
+<div id="coop" class="scr hidden"><div class="box"><h2>같이 하기</h2>
+ <div id="cMenu"><label class="opt">내 이름 <input id="cName" class="ti" maxlength="8" placeholder="이름"></label><button id="cMake">방 만들기</button><div class="or">또는 친구의 방 번호로</div><input id="cNum" class="ti num" maxlength="4" inputmode="numeric" placeholder="0000"><button id="cJoin">들어가기</button></div>
+ <div id="cRoom" class="hidden"><div class="dim small">방 번호</div><div id="cCode">····</div><div id="cList"></div><button id="cGo">시작</button></div>
+ <p id="cMsg"></p><p class="dim small">네 명까지. 괴물에게 잡히면 쓰러지고, 친구가 곁에서 일으켜 줄 수 있어요.</p><button id="cBack">뒤로</button></div></div>
+<div id="downed" class="hidden"><b>쓰러졌다</b><span id="downN"></span></div>
+<div id="pause" class="scr hidden"><div class="box"><h2>멈춤</h2><div id="inv"></div><button id="resume">계속</button><button id="pmap">지도 보기</button><button id="restart">마지막 저장 지점부터</button><button id="leave">방 나가기</button>
  <label class="opt">밝기 <input id="gam2" type="range" min="0.6" max="1.8" step="0.05" value="1"></label><label class="opt">소리 <input id="vol2" type="range" min="0" max="1" step="0.05" value="1"></label><label class="opt">감도 <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></label></div></div>
 <div id="dead" class="scr hidden"><div class="box"><h2 class="red">죽었다</h2><button id="retry">다시</button></div></div>
 <div id="end" class="scr hidden"><div class="box"><h1>탈출</h1><p id="endT"></p><p class="dim small">캐릭터·동작: Quaternius (CC0) · 그래픽: three.js (MIT) · 모든 소리와 무늬는 코드로 만들었습니다</p><button id="again">처음으로</button></div></div>
 <div id="load" class="scr"><div class="box"><h1>검은 병동</h1><p id="ld" class="dim">병원을 짓는 중…</p></div></div>
-<script type="module" src="src/main.js"></script></body></html>
+<script src="vendor/peerjs.min.js"></script><script type="module" src="src/main.js"></script></body></html>

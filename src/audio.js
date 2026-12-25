@@ -70,6 +70,7 @@ export function ambient(o) {
 // ---------- 효과음 ----------
 export const S = {
   step(run, crouch, surf) { if (!ok()) return; const t = ctx.currentTime, d = out(null, .25), v = crouch ? .12 : run ? .6 : .32; nz(t, .09, d, surf ? 700 : 1400, 1.2, 'bandpass', v); osc(t, .08, d, 90, 'sine', v * .6, 50); },
+  friendStep(p, run) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .3); nz(t, .09, d, 1100, 1.2, 'bandpass', run ? .55 : .3); osc(t, .08, d, 90, 'sine', run ? .3 : .18, 50); },
   monStep(p, heavy = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .8); osc(t, .25, d, 70, 'sine', 1.2 * heavy, 38); nz(t, .14, d, 700, 1.5, 'bandpass', .9 * heavy); if (rnd() < .35) nz(t + .05, .5, d, 3500, 6, 'bandpass', .25, .1); },
   drag(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .7), n = nz(t, 1.1, d, 2600, 9, 'bandpass', .35, .3); n.fl.frequency.linearRampToValueAtTime(3800, t + 1); },
   growl(p, dur = 1.6, k = 1) {

@@ -7,6 +7,7 @@ export function clearPress() { inp.press.clear(); }
 
 export function bindInput(cv, isPlaying) {
   addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
     if (e.ctrlKey && e.code !== 'ControlLeft') return; const c = e.code; K[c] = true;
     if (/Arrow|Space|Tab/.test(c)) e.preventDefault();
     if (e.repeat) return;

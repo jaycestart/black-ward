@@ -41,3 +41,8 @@ body.touch #dot{width:6px;height:6px}
 #mapC{background:#0b0b0a;border:1px solid #333;box-shadow:0 0 40px #000}
 .mapbox small{font-size:12px;color:#8c8577}.mapbox .goal{color:#ff4a36}.mapbox .lk{color:#b8362c}.mapbox .hd{color:#4c6a7a}.mapbox .me{color:#fff}
 #tMap{right:3%;top:calc(3% + 64px);width:52px;height:52px;font-size:13px}
+
+.ti{background:#111;border:1px solid #5a5248;color:#e8e0cc;padding:9px 12px;font-size:17px;font-family:inherit;width:160px;text-align:center;user-select:text;-webkit-user-select:text;touch-action:auto}.ti.num{letter-spacing:.4em;font-size:24px;display:block;margin:8px auto}
+.opt .ti{width:160px}.or{color:#8a8478;font-size:13px;margin:18px 0 4px}#cCode{font-size:60px;letter-spacing:.25em;color:#e8e0cc;margin:4px 0 12px .25em}#cList{font-size:17px;line-height:1.9;margin-bottom:14px}#cMsg{min-height:28px;color:#d8b080}
+#coop{background:rgba(0,0,0,.92);overflow-y:auto}#leave{display:none}body.coop #leave{display:block}body.coop #restart{display:none}
+#downed{position:fixed;left:0;right:0;top:34%;text-align:center;z-index:7;pointer-events:none;color:#c8b8a8;text-shadow:0 0 8px #000}#downed b{display:block;font-size:34px;font-weight:400;letter-spacing:.3em;color:#b03028;margin-bottom:10px}

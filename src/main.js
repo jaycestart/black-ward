@@ -10,6 +10,7 @@ import {torchCookie} from './tex.js';
 import {initAudio, listen, ambient, S, setVol, suspend} from './audio.js';
 import {inp, bindInput, pollInput, took, clearPress} from './input.js';
 import {Story} from './story.js';
+import {Coop} from './coop.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BW = window.BW = {};
@@ -51,7 +52,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   for (const k in C) { scene.add(C[k].obj); C[k].attachHair(scene); C[k].obj.visible = false; }
 
   // ---------- 게임 상태 ----------
-  const P = {pos: V(), yaw: 0, pitch: 0, eye: 1.62, bob: 0, stam: 1, torch: false, hasTorch: false, hidden: null, vel: V(), noise: 0, dead: false, stepT: 0, crouchK: 0, shake: 0, lockLook: 0};
+  const P = {pos: V(), yaw: 0, pitch: 0, eye: 1.62, bob: 0, stam: 1, torch: false, hasTorch: false, hidden: null, vel: V(), noise: 0, dead: false, stepT: 0, crouchK: 0, shake: 0, lockLook: 0, cam: cam.position, down: false, busy: false};
   const G = BW.G = {scene, cam, P, C, LV, lv: null, t: 0, state: 'load', inv: {}, flags: {}, inter: [], fear: 0, red: 0, blackout: 0, deaths: 0, playT: 0, cp: null, light: {}, events: [], S, $, V, THREE, torch};
   const objEl = $('obj'), promptEl = $('prompt'), subEl = $('sub');
   let objT = 0, subT = 0;
@@ -68,7 +69,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   // 상호작용 목록: {lv, p, r, label(), use(), on()}
   G.addInter = o => { o.lv ||= G.lvName; G.inter.push(o); return o; };
   G.delInter = o => { G.inter = G.inter.filter(i => i !== o); };
-  G.checkpoint = name => { G.cp = {name, lv: G.lvName, pos: P.pos.clone(), yaw: P.yaw, inv: JSON.parse(JSON.stringify(G.inv)), flags: JSON.parse(JSON.stringify(G.flags))}; try { localStorage.setItem('bw_save', JSON.stringify({...G.cp, pos: G.cp.pos.toArray(), deaths: G.deaths, playT: G.playT})); } catch (e) {} };
+  G.checkpoint = name => { G.cp = {name, lv: G.lvName, pos: P.pos.clone(), yaw: P.yaw, inv: JSON.parse(JSON.stringify(G.inv)), flags: JSON.parse(JSON.stringify(G.flags))}; if (G.coop.on) return; try { localStorage.setItem('bw_save', JSON.stringify({...G.cp, pos: G.cp.pos.toArray(), deaths: G.deaths, playT: G.playT})); } catch (e) {} };
 
   // ---------- 충돌 ----------
   const RAD = .26;
@@ -86,7 +87,8 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   const applyOpt = () => { fxp.uniforms.gam.value = OPT.gam; setVol(OPT.vol); inp.sens = OPT.sens; for (const [a, b] of [['gam', 'gam2'], ['vol', 'vol2']]) { $(a).value = OPT[a]; $(b).value = OPT[a]; } $('sens').value = OPT.sens; localStorage.setItem('bw_opt', JSON.stringify(OPT)); };
   for (const id of ['gam', 'gam2', 'vol', 'vol2', 'sens']) $(id).oninput = e => { OPT[id.replace('2', '')] = +e.target.value; applyOpt(); };
   applyOpt();
-  const pause = on => { if (on && G.state !== 'play') return; G.state = on ? 'pause' : 'play'; show('pause', on); suspend(on); if (on) { document.exitPointerLock?.(); const it = Object.entries(G.inv).filter(([, v]) => v).map(([k, v]) => ({torch: '손전등', key: '계단 열쇠', fuse: `퓨즈 ${v}개`}[k] || '')).filter(Boolean); $('inv').textContent = (G.curObj ? '목표: ' + G.curObj : '') + (it.length ? '  ·  가진 것: ' + it.join(', ') : ''); } else lockPointer(); };
+  const pause = on => {
+    if (G.coop.on) { if (on && !G.modal && G.state === 'play') { G.modal = 'pause'; show('pause'); document.exitPointerLock?.(); $('inv').textContent = '같이 하는 중에는 멈춰도 시간이 흘러요'; } else if (!on && G.modal === 'pause') { G.modal = null; show('pause', false); lockPointer(); } return; } if (on && G.state !== 'play') return; G.state = on ? 'pause' : 'play'; show('pause', on); suspend(on); if (on) { document.exitPointerLock?.(); const it = Object.entries(G.inv).filter(([, v]) => v).map(([k, v]) => ({torch: '손전등', key: '계단 열쇠', fuse: `퓨즈 ${v}개`}[k] || '')).filter(Boolean); $('inv').textContent = (G.curObj ? '목표: ' + G.curObj : '') + (it.length ? '  ·  가진 것: ' + it.join(', ') : ''); } else lockPointer(); };
   G.pause = pause;
   $('resume').onclick = () => pause(false);
   $('restart').onclick = () => { show('pause', false); suspend(false); G.respawn(); };
@@ -94,7 +96,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   $('again').onclick = () => { localStorage.removeItem('bw_save'); location.reload(); };
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !inp.touch && !G.modal) pause(true); });
   cv.addEventListener('click', () => { if (G.state === 'play' && !document.pointerLockElement && !G.modal) lockPointer(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !G.coop.on) pause(true); });
 
   // ---------- 쪽지·자물쇠 화면 ----------
   G.modal = null;
@@ -126,6 +128,8 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     // 목표
     const pulse = .7 + Math.sin(performance.now() / 180) * .3;
     for (const q of story.goals()) if (q.lv === G.lvName) { x.strokeStyle = `rgba(255,70,50,${pulse})`; x.lineWidth = .22; x.beginPath(); x.arc(q.x, q.z, .9, 0, 7); x.stroke(); x.fillStyle = '#ff4a36'; x.beginPath(); x.arc(q.x, q.z, .3, 0, 7); x.fill(); }
+    // 친구
+    for (const p of G.coop.mates()) { x.save(); x.translate(p.pos.x, p.pos.z); x.rotate(-p.yaw + Math.PI); x.fillStyle = p.dead ? '#777' : ['#e0685c', '#6aa2e8', '#74c884', '#e0bc58'][p.id]; x.beginPath(); x.moveTo(0, .75); x.lineTo(.45, -.45); x.lineTo(0, -.2); x.lineTo(-.45, -.45); x.closePath(); x.fill(); x.restore(); x.fillText(G.coop.names[p.id] || '', p.pos.x, p.pos.z - 1.2); }
     // 나
     x.save(); x.translate(P.pos.x, P.pos.z); x.rotate(-P.yaw + Math.PI); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, .75); x.lineTo(.45, -.45); x.lineTo(0, -.2); x.lineTo(-.45, -.45); x.closePath(); x.fill(); x.restore();
     $('mapT').textContent = (G.lvName === 'F4' ? '4층 병동' : '지하 1층') + '  ·  ' + (G.curObj || '');
@@ -152,7 +156,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
 
   // ---------- 죽음 ----------
   G.kill = async (who, how) => {
-    if (P.dead || G.state !== 'play') return; P.dead = true; G.deaths++; if (P.hidden) { P.hidden = null; $('slats').classList.remove('on'); }
+    if (P.dead || G.state !== 'play') return; if (G.modal === 'map') G.closeMap(); else if (G.modal === 'pause') pause(false); if (G.coop.on) story.clearPeek(); const tok = G.killTok = {}; P.dead = true; G.deaths++; if (P.hidden) { P.hidden = null; $('slats').classList.remove('on'); }
     G.state = 'dying'; const c = C[who];
     // 괴물을 눈앞에 세우고 얼굴을 들이민다
     const fw = V(Math.sin(P.yaw + Math.PI), 0, Math.cos(P.yaw + Math.PI));
@@ -162,15 +166,25 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     c.obj.visible = true; c.obj.position.set(P.pos.x + back.x * d, 0, P.pos.z + back.z * d); c.obj.rotation.y = Math.atan2(-back.x, -back.z);
     G.jumpT = 0; G.jumpWho = who; c.lookW = 1; c.play(who === 'long' ? 'Punch_Cross' : 'Zombie_Scratch', .05, 1.4); c.pose.headUp = who === 'patient' ? .8 : .2; c.pose.lean = who === 'long' ? .75 : 0; G.jumpBack = back.clone();
     S.sting(1.2); S.scream(c.obj.position.clone().setY(1.6), 1.6); P.shake = 1.2; G.flash(.25);
-    await G.wait(1.5); G.fade(1, .08); await G.wait(.6); c.obj.visible = false; G.state = 'dead'; show('dead'); document.exitPointerLock?.();
+    await G.wait(1.5); if (G.killTok !== tok) return; G.fade(1, .08); await G.wait(.6); if (G.killTok !== tok) return; c.obj.visible = false; c.pose.lean = 0; c.lookW = 0; if (G.coop.on) { G.coop.fall(); G.fade(0, .8); return; } G.state = 'dead'; show('dead'); document.exitPointerLock?.();
   };
   G.respawn = async () => {
     const cp = G.cp; G.fade(1, .01); P.dead = false; P.hidden = null; $('slats').classList.remove('on'); G.inv = JSON.parse(JSON.stringify(cp.inv)); G.flags = JSON.parse(JSON.stringify(cp.flags));
     G.setLevel(cp.lv); G.placePlayer(cp.pos, cp.yaw); story.restore(cp.name); G.grace = 4; G.state = 'play'; lockPointer(); await G.wait(.3); G.fade(0, 1.2);
   };
+  // ---------- 같이 하기 ----------
+  G.spot = p => { if (!G.coop.on) return p; const id = G.coop.id; for (let r = 0; r < 12; r++) { const a = id * 1.57 + r * .6, d = .5 + (r % 3) * .3, q = V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d); if (free(q.x, q.z)) return q; } return p; };
+  G.coopAwake = () => { G.killTok = null; if (G.state === 'dying') G.state = 'play'; if (G.jumpWho && P.dead && !P.down) C[G.jumpWho].obj.visible = false; P.dead = P.down = false; if (P.hidden) G.unhide(); show('downed', false); };
+  G.beginCoop = () => { P.name = ''; G.state = 'play'; initAudio(); lockPointer(); story.begin(); G.placePlayer(G.spot(LV.F4.def.spawn), LV.F4.def.yaw); P.pitch = -.3; };
+  // 모두 쓰러졌을 때: 진행은 그대로 두고 안전한 자리에서 함께 일어난다
+  G.coopRespawn = async () => {
+    G.fade(1, .01); G.coopAwake(); const F = G.flags; G.inv = {torch: 1, key: F.key ? 1 : 0, fuse: story.fuses()};
+    let p = G.lv.def.spawn, yaw = G.lvName === 'F4' ? G.lv.def.yaw : Math.PI; if (G.lvName === 'F4' && F.key) p = V(28.5, 0, 17.5); if (G.lvName === 'B1' && F.power) p = V(story.gen.position.x, 0, story.gen.position.z + 1.6);
+    G.placePlayer(G.spot(p), yaw); story.restore('co'); G.grace = 5; G.state = 'play'; await G.wait(.4); G.fade(0, 1.2);
+  };
   G.win = async () => { G.state = 'end'; document.exitPointerLock?.(); const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60); $('endT').innerHTML = `걸린 시간 ${m}분 ${s}초 · 죽은 횟수 ${G.deaths}번<br>엘리베이터 문이 열리자 차가운 밤공기가 들어왔다.<br>등 뒤에서, 아주 멀리, 무언가 계단을 오르는 소리가 났다.`; localStorage.removeItem('bw_save'); show('end'); };
 
-  const story = new Story(G); G.story = story;
+  G.coop = new Coop(G); const story = new Story(G); G.story = story;
 
   // ---------- 매 프레임 ----------
   const fwd = V(), tq = new THREE.Vector3(), tmp = V(), torchAim = V(0, 0, -1);
@@ -178,7 +192,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   const step = dt => {
     G.t += dt; pollInput(dt);
     for (const e of [...G.events]) if (G.t >= e.t) { G.events.splice(G.events.indexOf(e), 1); e.r(); }
-    if (G.modal) { for (const a of ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'back', 'pause', 'up', 'down', 'left', 'right', 'ok', 'use', 'map']) if (took(a)) { if (G.modal === 'map') { if (/use|pause|ok|back|map/.test(a)) G.closeMap(); } else if (G.modal === 'pad') G.padKey(a); else if (G.modal === 'note' && /use|pause|ok|back/.test(a)) G.closeModal(); } }
+    if (G.modal) { for (const a of ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'n9', 'back', 'pause', 'up', 'down', 'left', 'right', 'ok', 'use', 'map']) if (took(a)) { if (G.modal === 'pause') { if (a === 'pause') pause(false); } else if (G.modal === 'map') { if (/use|pause|ok|back|map/.test(a)) G.closeMap(); } else if (G.modal === 'pad') G.padKey(a); else if (G.modal === 'note' && /use|pause|ok|back/.test(a)) G.closeModal(); } }
     if (took('pause') && !G.modal) { if (G.state === 'play') pause(true); else if (G.state === 'pause') pause(false); }
     const playing = G.state === 'play' && !G.modal;
     if (playing && G.grace > 0) G.grace -= dt;
@@ -191,7 +205,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     inp.dx = inp.dy = 0; P.lockLook -= dt;
     // 이동
     let speed = 0;
-    if (playing && !P.hidden && !P.frozen) {
+    if (playing && !P.hidden && !P.frozen && !P.down) {
       const crouch = inp.crouch; P.crouchK += ((crouch ? 1 : 0) - P.crouchK) * Math.min(1, dt * 8);
       const moving = Math.abs(inp.mx) + Math.abs(inp.mz) > .05, run = inp.run && moving && !crouch && P.stam > .02 && inp.mz > -.2;
       P.stam = THREE.MathUtils.clamp(P.stam + (run ? -dt / 12 : dt / 3.5), 0, 1); if (P.stam < .02) P.tired = 1.5; if (P.tired > 0) P.tired -= dt;
@@ -206,15 +220,15 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
       P.noise = hs < .3 ? 0 : crouch ? 1.5 : P.running ? 13 : 5.5;
       $('stam').style.opacity = P.stam < .98 ? 1 : 0; $('stam').firstChild.style.width = P.stam * 100 + '%';
     } else { P.noise = 0; P.vel.multiplyScalar(.8); }
-    if (playing && took('torch') && P.hasTorch) { P.torch = !P.torch; S.flick(); }
+    if (playing && !P.down && took('torch') && P.hasTorch) { P.torch = !P.torch; S.flick(); }
     // 카메라
-    const eye = P.hidden ? 1.55 : 1.62 - P.crouchK * .58;
+    const eye = P.down ? .32 : P.hidden ? 1.55 : 1.62 - P.crouchK * .58;
     const bobY = Math.sin(P.bob * 2) * .035 * (P.running ? 1.6 : 1), bobX = Math.cos(P.bob) * .025;
     P.shake = Math.max(0, P.shake - dt * 1.2); const sh = P.shake * P.shake * .06;
     if (G.state !== 'dying') {
       if (P.hidden) { const h = P.hidden, f = V(Math.sin(h.r), 0, Math.cos(h.r)); cam.position.set(h.x + f.x * .1, eye, h.z + f.z * .1); }
       else cam.position.set(P.pos.x + Math.cos(P.yaw) * bobX, eye + bobY, P.pos.z - Math.sin(P.yaw) * bobX);
-      cam.rotation.set(P.pitch + (Math.random() - .5) * sh, P.yaw + (Math.random() - .5) * sh, Math.sin(P.bob) * .006, 'YXZ');
+      cam.rotation.set(P.pitch + (Math.random() - .5) * sh, P.yaw + (Math.random() - .5) * sh, Math.sin(P.bob) * .006 + (P.down ? .5 : 0), 'YXZ');
     } else {
       // 잡혔을 때: 괴물 얼굴로 시선이 끌려간다
       G.jumpT += dt; const c = C[G.jumpWho]; c.bones.Head.getWorldPosition(tmp); cam.position.set(P.pos.x, 1.5, P.pos.z);
@@ -248,13 +262,14 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     // 이야기·괴물
     if (G.state === 'play' || G.state === 'dying') story.update(dt, playing);
     for (const k in C) if (C[k].obj.visible) C[k].update(dt, cam.position);
+    G.coop.update(dt);
     // 상호작용
     let pick = null;
-    if (playing) {
+    if (playing && !P.down) {
       if (P.hidden) { promptEl.innerHTML = '<b>E</b>나가기'; promptEl.style.opacity = 1; if (took('use')) G.unhide(); }
       else {
         let bs = .5;
-        for (const o of G.inter) { if (o.lv !== G.lvName || (o.on && !o.on())) continue; tmp.copy(o.p).sub(cam.position); const d = tmp.length(); if (d > (o.r || 1.9)) continue; const a = tmp.normalize().dot(fwd); const sc = (1 - a) + d * .05; if (a > (d < 1.1 ? .55 : .78) && sc < bs && L.los(cam.position, o.p.clone().addScaledVector(tmp, -.6))) { bs = sc; pick = o; } }
+        for (const o of G.inter) { if ((o.lv !== G.lvName && o.lv !== 'any') || (o.on && !o.on())) continue; tmp.copy(o.p).sub(cam.position); const d = tmp.length(); if (d > (o.r || 1.9)) continue; const a = tmp.normalize().dot(fwd); const sc = (1 - a) + d * .05; if (a > (d < 1.1 ? .55 : .78) && sc < bs && L.los(cam.position, o.p.clone().addScaledVector(tmp, -.6))) { bs = sc; pick = o; } }
         if (pick) { promptEl.innerHTML = `<b>${inp.touch ? '손' : inp.pad ? 'A' : 'E'}</b>${pick.label()}`; promptEl.style.opacity = 1; if (took('use')) pick.use(); } else { promptEl.style.opacity = 0; took('use'); }
       }
     } else promptEl.style.opacity = 0;
@@ -275,6 +290,9 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   let acc = 0, n = 0, last = performance.now();
   const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (BW.hold) return; step(Math.min(raw, .05)); draw();
     if (raw < .25) { acc += raw; n++; if (n >= 60) { const ms = acc / n * 1000; BW.fps = 1000 / ms; acc = n = 0; if (ms > 28 && (BW.q || 1) > .72) { BW.q = (BW.q || 1) * .9; size(); } else if (ms < 15 && (BW.q || 1) < 1) { BW.q = Math.min(1, (BW.q || 1) * 1.05); size(); } } } };
+  // 창을 가려도 같이 하는 동안에는 세상이 멈추지 않게 한다
+  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], {type: 'text/javascript'}))); let hidT = 0;
+  tick.onmessage = () => { const now = performance.now(); if (G.coop.on && document.hidden && !BW.hold) { step(Math.min(.1, (now - hidT) / 1000 || .05)); last = now; } hidT = now; };
   Object.assign(BW, {G, step, draw, R, scene, cam, C, LV, inp, story, post, fxp});
 
   // ---------- 시작 ----------
@@ -291,6 +309,6 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   $('start').onclick = () => begin(null);
   $('cont').onclick = () => begin(save);
   // 컨트롤러·키보드로 메뉴 누르기
-  addEventListener('keydown', e => { if (e.code !== 'Enter' && e.code !== 'Space') return; if (!$('warn').classList.contains('hidden')) $('warnOk').click(); else if (!$('title').classList.contains('hidden')) $('start').click(); else if (!$('dead').classList.contains('hidden')) $('retry').click(); });
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code !== 'Enter' && e.code !== 'Space') return; if (!$('warn').classList.contains('hidden')) $('warnOk').click(); else if (!$('title').classList.contains('hidden')) $('start').click(); else if (!$('dead').classList.contains('hidden')) $('retry').click(); });
   setInterval(() => { if (!inp.pad) return; const gp = [...navigator.getGamepads()].find(g => g && g.connected); if (!gp || !gp.buttons[0]?.pressed) return; if (!$('warn').classList.contains('hidden')) $('warnOk').click(); else if (!$('title').classList.contains('hidden')) $('start').click(); else if (!$('dead').classList.contains('hidden')) $('retry').click(); else if (!$('pause').classList.contains('hidden')) $('resume').click(); else if (!$('end').classList.contains('hidden')) $('again').click(); }, 200);
 } catch (e) { ld.textContent = '불러오지 못했어요: ' + e.message; console.error(e); BW.ready = true; BW.err = e; }

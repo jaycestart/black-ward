@@ -100,6 +100,8 @@ function rebuild(root, spec) {
   const M = weldMerge(meshes); for (let s = 0; s < (spec.sub ?? 1); s++) subdivide(M);
   for (let s = 0; s < (spec.headSub || 0); s++) { const hb = skel.bones.indexOf(bones.Head), nb = skel.bones.indexOf(bones.neck_01); refine(M, i => { let b = -1, bw = -1; for (const j in M.W[i]) if (M.W[i][j] > bw) { bw = M.W[i][j]; b = +j; } return b === hb || (s === 0 && b === nb); }); }
   if (!M.N) { M.N = M.P.map(() => new Set()); const T = M.T; for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2]; M.N[a].add(b).add(c); M.N[b].add(a).add(c); M.N[c].add(a).add(b); } }
+  // 손가락을 손에 붙여 한 덩어리로(친구의 장갑 낀 손)
+  if (spec.mitt) for (const w of M.W) for (const j in w) { const m = /^(?:index|middle|ring|pinky|thumb).*_([lr])$/.exec(skel.bones[j].name); if (m) { const h = bi('hand_' + m[1]); w[h] = (w[h] || 0) + w[j]; delete w[j]; } }
   const {P, W, T} = M, dom = W.map(w => { let b = 0, bw = -1; for (const j in w) if (w[j] > bw) { bw = w[j]; b = j; } return skel.bones[b].name; });
   // 뼈 늘이기: 각 뼈의 이동량을 무게대로 섞어 정점을 옮긴다. 마디 사이는 길이 방향으로 이어 붙인다.
   const W0 = {}; for (const k in bones) W0[k] = bones[k].getWorldPosition(V());
@@ -212,6 +214,8 @@ function starved(b, p, n, W, k = 1) {
 
 const SPECS = {
   raw: {sub: 0},
+  friend: {sub: 0, headSub: 2, relax: 1, scale: 1.05, mitt: 1,
+    sculpt(b, p, n, W) { if (/spine_0[23]|clavicle/.test(b) && n.z > 0) { const lim = W.spine_03.z + .085; if (p.z > lim) return {o: V(0, 0, (lim - p.z) * .85)}; } }},
   // 키다리: 2.5m. 목과 팔이 길고, 눈 없는 얼굴에 세로로 찢어진 입
   long: {sub: 1, headSub: 1, relax: 1, scale: 1.13,
     len: {spine_02: 1.15, spine_03: 1.2, Head: 1.45, lowerarm_l: 1.3, lowerarm_r: 1.3, hand_l: 1.55, hand_r: 1.55, calf_l: 1.1, calf_r: 1.1, foot_l: 1.18, foot_r: 1.18,
@@ -295,11 +299,11 @@ function teeth(R, cy, rx, ry, count) {
 }
 
 // ---------- 만들기 ----------
-export function makeCreature(kind) {
+export function makeCreature(kind, tint = 0x8a3a30) {
   const spec = SPECS[kind] || SPECS.raw, src = kind === 'long' || kind === 'raw' ? LIB.male : LIB.female;
   const obj = new THREE.Group(), body = skClone(src); obj.add(body);
   const R = rebuild(body, spec), {bones, main} = R;
-  main.material = kind === 'raw' ? new THREE.MeshStandardMaterial({color: 0x999999}) : skinMat(kind === 'patient' ? 'patient' : kind);
+  main.material = kind === 'friend' ? new THREE.MeshStandardMaterial({color: 0xb98f74, roughness: .75}) : kind === 'raw' ? new THREE.MeshStandardMaterial({color: 0x999999}) : skinMat(kind === 'patient' ? 'patient' : kind);
   const C = {kind, obj, body, bones, mesh: main, mixer: new THREE.AnimationMixer(body), act: null, hair: null, t: 0, twitch: 0, look: null, lookW: 0, stut: 0, stAcc: 0, pose: {}};
   if (kind === 'long') {
     teeth(R, R.W1.Head.y + .085, .028, .088, 58);
@@ -333,6 +337,21 @@ export function makeCreature(kind) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.088, .1, .075, 20, 1, true, Math.PI * .2, Math.PI * 1.6), new THREE.MeshStandardMaterial({color: 0xcfc6b4, roughness: .9, side: THREE.DoubleSide}));
     cap.position.set(0, H.y + .2, H.z - .015); cap.rotation.x = -.35; const cross = new THREE.Mesh(new THREE.BoxGeometry(.028, .028, .004), new THREE.MeshStandardMaterial({color: 0x7a0a08})); cross.position.set(0, H.y + .2, H.z + .085); cross.rotation.x = -.35;
     const g = new THREE.Group(); g.add(cap, cross); body.add(g); g.updateMatrixWorld(true); bones.Head.updateMatrixWorld(true); for (const m of [cap, cross]) bones.Head.attach(m);
+  }
+  if (kind === 'friend') {
+    // 함께 온 친구: 색이 다른 후드티, 어두운 바지, 신발, 머리카락
+    const H = R.W1.Head, cloth = (color, rough = .95) => new THREE.MeshStandardMaterial({color, roughness: rough, side: THREE.DoubleSide});
+    garment(R, (b, p) => (/spine|clavicle|upperarm|lowerarm/.test(b) || ((b === 'pelvis' || /thigh/.test(b)) && p.y > R.W1.thigh_l.y - .09) || (b === 'neck_01' && p.y < H.y - .03)), (b, p) => (/spine|pelvis|thigh/.test(b) ? .03 : .018) + Math.sin(p.y * 45 + p.x * 20) * .003, cloth(tint));
+    garment(R, b => /hand/.test(b), () => .006, cloth(0x17181b));
+    garment(R, (b, p) => /pelvis|thigh|calf|foot/.test(b), (b, p) => .012 + Math.sin(p.y * 38) * .002, cloth(0x23262e));
+    garment(R, b => /foot|ball/.test(b), () => .016, cloth(0x15130f, .6));
+    garment(R, (b, p, n) => b === 'Head' && (p.y > H.y + .155 || (p.z < H.z - .005 && p.y > H.y + .02)), (b, p) => .014 + Math.sin(p.x * 160) * .004, cloth(0x1c1410));
+    // 눌러쓴 후드, 마스크, 눈
+    garment(R, (b, p) => b === 'Head' && (p.y > H.y + .17 || p.z < H.z + .035 || Math.abs(p.x) > .062) || (b === 'neck_01' && p.z < H.z + .02), (b, p) => .03 + Math.sin(p.y * 60) * .002, cloth(tint));
+    garment(R, (b, p) => (b === 'Head' || b === 'neck_01') && p.z > H.z + .02 && p.y > H.y - .012 && p.y < H.y + .092 && Math.abs(p.x) < .068, () => .007, cloth(0x7d8a90));
+    const g = new THREE.Group(), em = new THREE.MeshPhysicalMaterial({color: 0x0a0806, roughness: .15, clearcoat: 1}), wm = new THREE.MeshStandardMaterial({color: 0xd8d2c8, roughness: .4});
+    for (const s of [-1, 1]) { let z = -9; R.P.forEach((p, i) => { if (R.dom[i] === 'Head' && Math.hypot(p.x - s * .034, p.y - H.y - .125) < .022) z = Math.max(z, p.z); }); for (const [r, dz, m] of [[.012, -.0085, wm], [.0075, -.002, em]]) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m); e.position.set(s * .034, H.y + .125, z + dz); g.add(e); } }
+    body.add(g); g.updateMatrixWorld(true); bones.Head.updateMatrixWorld(true); for (const m of [...g.children]) bones.Head.attach(m);
   }
   if (kind === 'patient') garment(R, (b, p) => /spine|pelvis|clavicle/.test(b) || (/upperarm/.test(b)) || (/thigh/.test(b) && p.y > R.W1.calf_l.y + .2), (b, p) => .014 + Math.sin(p.y * 70 + p.x * 30) * .003, new THREE.MeshStandardMaterial({...(() => { const t = clothSet(.75, [.58, .56, .48]); t.albedo.repeat.set(2, 2); t.normal.repeat.set(2, 2); return {map: t.albedo, normalMap: t.normal}; })(), roughness: .92, side: THREE.DoubleSide}));
   body.updateMatrixWorld(true);
