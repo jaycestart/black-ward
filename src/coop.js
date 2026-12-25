@@ -5,7 +5,7 @@ import {makeCreature} from './creatures.js';
 import {S} from './audio.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = id => document.getElementById(id);
-const TINT = [0xa83a30, 0x3568a8, 0x3f8a4a, 0xb08a2a], CSS = ['#e0685c', '#6aa2e8', '#74c884', '#e0bc58'];
+const TINT = [0x9a3a30, 0x3a5f92, 0x47784c, 0xa07f2c], CSS = ['#e0685c', '#6aa2e8', '#74c884', '#e0bc58'];
 const LOCAL = /^(torch|nurseHint|n_)/, SHARED = ['long', 'patient', 'nurse'];
 const r2 = v => Math.round(v * 100) / 100;
 
@@ -70,7 +70,7 @@ export class Coop {
   add(id) {
     if (this.pl.has(id)) return; const G = this.G, av = makeCreature('friend', TINT[id]); G.scene.add(av.obj); av.obj.visible = false; av.play('Idle_Torch_Loop', 0, 1);
     const l = new THREE.SpotLight(0xfff0d8, 0, 16, .5, .6, 1.7); l.map = null; G.scene.add(l, l.target);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), new THREE.MeshBasicMaterial({color: 0xfff4dc, fog: false})); av.obj.add(glow); glow.position.set(-.2, 1.2, .38);
+    const glow = av.lens;
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 34px "Malgun Gothic",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 7; x.strokeStyle = '#000'; x.strokeText(this.names[id] || '친구', 128, 32); x.fillStyle = CSS[id]; x.fillText(this.names[id] || '친구', 128, 32);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, opacity: .8})); tag.scale.set(.8, .2, 1); tag.position.y = 2.02; av.obj.add(tag);
     const p = {id, av, l, glow, tag, pos: V(-99, 0, -99), to: V(-99, 0, -99), yaw: 0, tyaw: 0, pitch: 0, hidden: null, torch: false, noise: 0, crouchK: 0, dead: false, busy: true, away: false, lv: '', cam: V(), dir: V(0, 0, 1), sp: 0, seen: false};
@@ -141,7 +141,7 @@ export class Coop {
       const cp = Math.cos(p.pitch); p.dir.set(-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); p.cam.set(p.pos.x, 1.62 - p.crouchK * .58, p.pos.z); p.head.set(p.pos.x, .5, p.pos.z);
       const o = p.av.obj, show = vis && !p.hidden && !(G.state === 'end'); o.visible = show; const lit = show && p.torch && !p.dead;
       p.l.intensity = lit ? 22 : 0; p.glow.visible = lit; p.tag.visible = show && p.pos.distanceTo(P.pos) > .8;
-      if (!show) continue; o.position.copy(p.pos); o.rotation.y = p.yaw + Math.PI; p.l.position.copy(p.cam).addScaledVector(p.dir, .35); p.l.position.y -= .25; p.l.target.position.copy(p.cam).addScaledVector(p.dir, 6); p.glow.position.y = 1.2 - p.crouchK * .45; p.tag.position.y = p.dead ? .8 : 2.02 - p.crouchK * .5;
+      if (!show) continue; o.position.copy(p.pos); o.rotation.y = p.yaw + Math.PI; p.l.position.copy(p.cam).addScaledVector(p.dir, .35); p.l.position.y -= .25; p.l.target.position.copy(p.cam).addScaledVector(p.dir, 6); p.tag.position.y = p.dead ? .8 : 2.02 - p.crouchK * .5;
       const a = p.av, mv = p.sp > .3;
       if (p.dead) { if (a.actName !== 'Death01') { a.play('Death01', .15, 1.2); a.act.setLoop(THREE.LoopOnce, 1); a.act.clampWhenFinished = true; } }
       else if (p.crouchK > .5) a.play(mv ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', .2, 1); else a.play(!mv ? 'Idle_Torch_Loop' : p.sp > 3 ? 'Sprint_Loop' : 'Walk_Loop', .2, !mv ? 1 : p.sp > 3 ? .9 : 1.25);
