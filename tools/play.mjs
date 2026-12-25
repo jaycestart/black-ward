@@ -16,7 +16,7 @@ export default async({ev,shot,wait})=>{
  };
  const closeNote=async()=>{ for(let i=0;i<3;i++){ if(await ev(`BW.G.modal`)==='note'){await ev(`BW.G.closeModal();1`);await run(2);} } };
  await run(120);
- await use('손전등'); await run(30);
+ await run(30); // 손전등은 처음부터 있다
  await use('쪽지'); await closeNote();
  await use('계단'); await run(10);
  await use('간호 일지'); await closeNote(); await run(5);

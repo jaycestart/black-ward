@@ -138,13 +138,14 @@ function rebuild(root, spec) {
 }
 
 // 같은 뼈대에 붙는 덧옷(환자복): 몸통 쪽 삼각형만 골라 조금 부풀린다
-function garment(R, pick, push, mat) {
-  const {P, Nn, dom, T, W, inv, main} = R, keep = [], map = new Map(), P2 = [], W2 = [], N2 = [];
-  for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2]; if (pick(dom[a], P[a]) && pick(dom[b], P[b]) && pick(dom[c], P[c])) for (const v of [a, b, c]) { if (!map.has(v)) { map.set(v, P2.length); P2.push(P[v].clone().addScaledVector(Nn[v], push(dom[v], P[v]))); W2.push(W[v]); N2.push(Nn[v]); } keep.push(map.get(v)); } }
+function garment(R, pick, push, mat, colF) {
+  const {P, Nn, dom, T, W, inv, main} = R, keep = [], map = new Map(), P2 = [], W2 = [], N2 = [], C2 = [];
+  for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2]; if (pick(dom[a], P[a]) && pick(dom[b], P[b]) && pick(dom[c], P[c])) for (const v of [a, b, c]) { if (!map.has(v)) { map.set(v, P2.length); P2.push(P[v].clone().addScaledVector(Nn[v], push(dom[v], P[v]))); W2.push(W[v]); N2.push(Nn[v]); if (colF) C2.push(...colF(dom[v], P[v], Nn[v])); } keep.push(map.get(v)); } }
   const n = P2.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), n3 = new THREE.Matrix3().getNormalMatrix(inv);
   const Nf = normals(P2, keep);
   for (let i = 0; i < n; i++) { P2[i].clone().applyMatrix4(inv).toArray(pos, i * 3); Nf[i].clone().applyMatrix3(n3).normalize().toArray(nor, i * 3); uv[i * 2] = Math.atan2(P2[i].x, P2[i].z) * .5 + P2[i].x; uv[i * 2 + 1] = P2[i].y * 1.6; top4(W2[i]).forEach(([j, w], k) => { si[i * 4 + k] = j; sw[i * 4 + k] = w; }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(keep);
+  if (colF) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C2), 3));
   const m = new THREE.SkinnedMesh(g, mat); m.bind(main.skeleton, main.bindMatrix); m.frustumCulled = false; m.castShadow = true; main.parent.add(m); return m;
 }
 
@@ -242,9 +243,24 @@ const SPECS = {
       ...Object.fromEntries(['l', 'r'].flatMap(s => ['index', 'middle', 'ring', 'pinky'].flatMap(f => [[`${f}_02_${s}`, 1.6], [`${f}_03_${s}`, 1.7], [`${f}_04_leaf_${s}`, 1.7]])))},
     sculpt(b, p, n, W) { const r = starved(b, p, n, W, .9); return face(b, p, n, W, r, .9); }},
   // 휠체어의 환자: 고개 숙인 채 앉아 있다. 환자복.
+  nurse: {sub: 0, headSub: 2, relax: 1, scale: 1.04, len: {neck_01: 1.6, Head: 1.08, lowerarm_l: 1.15, lowerarm_r: 1.15, hand_l: 1.2, hand_r: 1.2,
+      ...Object.fromEntries(['l', 'r'].flatMap(s => ['index', 'middle', 'ring', 'pinky'].flatMap(f => [[`${f}_02_${s}`, 1.5], [`${f}_03_${s}`, 1.6], [`${f}_04_leaf_${s}`, 1.6]])))},
+    sculpt(b, p, n, W) { return starved(b, p, n, W, .8); }},
   patient: {sub: 0, headSub: 2, relax: 1, scale: 1, len: {Head: 1.1},
     sculpt(b, p, n, W) { const r = starved(b, p, n, W, .6); return face(b, p, n, W, r, 1); }},
 };
+// 간호사 붕대 색: 줄무늬 천, 눈자리에 번진 피, 피눈물, 꿰맨 입
+function bandageCol(H, p, n) {
+  const hy = p.y - H.y, band = .5 + .5 * Math.sin(hy * 160 + p.x * 40 + p.z * 25), dirt = .5 + .5 * Math.sin(p.x * 90) * Math.sin(p.y * 70);
+  let c = mixC([.78, .74, .64], [.55, .5, .4], band * .45 + dirt * .35);
+  if (n.z > .15) {
+    for (const s of [-1, 1]) { const e = ell(p.x - s * .034, p.y - (H.y + .118), .026, .02); if (e < 1) c = mixC([.45, .03, .02], [.18, .0, .0], Math.pow(1 - e, .6)); else if (e < 3) c = mixC([.55, .1, .07], c, (e - 1) / 2); }
+    for (const s of [-1, 1]) if (Math.abs(p.x - s * .036) < .007 && p.y < H.y + .11 && p.y > H.y - .01) c = mixC(c, [.4, .03, .02], .9 - Math.abs(p.x - s * .036) * 60);
+    if (Math.abs(p.y - (H.y + .045)) < .005 && Math.abs(p.x) < .03) c = [.15, .02, .02];
+    if (Math.abs(p.y - (H.y + .045)) < .014 && Math.abs(p.x) < .028 && Math.abs(Math.sin(p.x * 260)) < .22) c = [.1, .06, .05];
+  }
+  return c;
+}
 // 사람 같은 얼굴이 무너진 모습: 깊은 눈구멍과 아래로 처진 입
 function face(b, p, n, W, r, k) {
   if (b !== 'Head' || n.z < .2) return r;
@@ -304,6 +320,20 @@ export function makeCreature(kind) {
     C.hair.cols = [{b: bones.Head, l: C.hair.center, r: .1, w: V()}, {b: bones.spine_03, l: loc('spine_03', R.W1.spine_03.clone().add(V(0, .08, .01))), r: .15, w: V()}, {b: bones.neck_01, l: loc('neck_01', R.W1.neck_01), r: .065, w: V()},
       ...['l', 'r'].map(s => ({b: bones['upperarm_' + s], l: loc('upperarm_' + s, R.W1['upperarm_' + s]), r: .075, w: V()}))];
   }
+  if (kind === 'nurse') {
+    // 피 묻은 간호복과 모자
+    garment(R, (b, p) => /spine|pelvis|clavicle/.test(b) || /upperarm/.test(b) || (/thigh/.test(b) && p.y > R.W1.calf_l.y + .12), (b, p) => .012 + Math.sin(p.y * 50) * .002, new THREE.MeshStandardMaterial({...(() => { const t = clothSet(.7, [.6, .58, .52]); t.albedo.repeat.set(2, 2); t.normal.repeat.set(2, 2); return {map: t.albedo, normalMap: t.normal}; })(), color: 0xe8eeee, vertexColors: true, roughness: .95, side: THREE.DoubleSide}), (b, p, n) => {
+      // 핏자국: 가슴께 튄 피와 치맛단에 번진 피
+      const sp = Math.sin(p.x * 37 + p.y * 11) * Math.sin(p.y * 29 - p.z * 23) + Math.sin(p.x * 71 - p.y * 53) * .5, hem = Math.max(0, 1 - (p.y - R.W1.calf_l.y - .12) / .25);
+      const k = Math.min(1, Math.max(0, (sp - .55) * 3) * (n.z > 0 ? 1 : .4) + hem * (.5 + .5 * Math.sin(p.x * 40 + p.z * 30)));
+      return mixC([.62, .66, .68], [.32, .03, .02], k);
+    });
+    const H = R.W1.Head;
+    garment(R, (b, p) => b === 'Head' && p.y > H.y - .03, () => .007, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .95, side: THREE.DoubleSide}), (b, p, n) => bandageCol(H, p, n));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.088, .1, .075, 20, 1, true, Math.PI * .2, Math.PI * 1.6), new THREE.MeshStandardMaterial({color: 0xcfc6b4, roughness: .9, side: THREE.DoubleSide}));
+    cap.position.set(0, H.y + .2, H.z - .015); cap.rotation.x = -.35; const cross = new THREE.Mesh(new THREE.BoxGeometry(.028, .028, .004), new THREE.MeshStandardMaterial({color: 0x7a0a08})); cross.position.set(0, H.y + .2, H.z + .085); cross.rotation.x = -.35;
+    const g = new THREE.Group(); g.add(cap, cross); body.add(g); g.updateMatrixWorld(true); bones.Head.updateMatrixWorld(true); for (const m of [cap, cross]) bones.Head.attach(m);
+  }
   if (kind === 'patient') garment(R, (b, p) => /spine|pelvis|clavicle/.test(b) || (/upperarm/.test(b)) || (/thigh/.test(b) && p.y > R.W1.calf_l.y + .2), (b, p) => .014 + Math.sin(p.y * 70 + p.x * 30) * .003, new THREE.MeshStandardMaterial({...(() => { const t = clothSet(.75, [.58, .56, .48]); t.albedo.repeat.set(2, 2); t.normal.repeat.set(2, 2); return {map: t.albedo, normalMap: t.normal}; })(), roughness: .92, side: THREE.DoubleSide}));
   body.updateMatrixWorld(true);
   const lift = -Math.min(R.D.ball_l.y, R.D.foot_l.y);
@@ -320,6 +350,7 @@ export function makeCreature(kind) {
     const P = C.pose;
     if (kind === 'long') { add('spine_02', -.28 - (P.lean || 0), 0, 0); add('spine_03', -.14, 0, .05); add('neck_01', -.3, 0, 0); add('Head', .35 + (P.headUp || 0), 0, .38 + (P.tilt || 0)); add('clavicle_l', 0, 0, .08); add('clavicle_r', 0, 0, -.08); }
     if (kind === 'patient') { add('neck_01', -.5 + (P.headUp || 0) * .5, 0, 0); add('Head', -.4 + (P.headUp || 0) * 1.1, 0, .15); }
+    if (kind === 'nurse') { add('spine_03', .08, 0, 0); add('neck_01', 0, 0, .28 + (P.tilt || 0)); add('Head', -.05, 0, .3 + (P.tilt || 0) * .6); }
     if (kind === 'ceil') { add('neck_01', .45 * (P.twist ?? 1), 0, 0); add('Head', .7 * (P.twist ?? 1), 0, Math.PI * .5 * (P.twist ?? 1)); }
     // 경련: 목이 엉뚱한 방향으로 순간 꺾였다가 돌아온다
     C.twitch -= dt; if (C.twitch < 0) { C.twitch = .25 + Math.random() * (P.calm ? 4 : 1.6); C.twT.setFromEuler(e.set((Math.random() - .5) * .7, (Math.random() - .5) * 1.1, (Math.random() - .5) * 1.2)); if (Math.random() < .3) C.twT.identity(); if (Math.random() < .15 && !P.noStut) C.stut = .6 + Math.random() * 1.2; }

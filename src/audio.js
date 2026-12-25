@@ -108,5 +108,6 @@ export const S = {
   hum(dur = 9) { if (!ok()) return; const t = ctx.currentTime, d = out(null, .3); const o = osc(t, dur, d, 70, 'sawtooth', .12, 75, 1); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220; o.g.disconnect(); o.g.connect(lp); lp.connect(d); },
   knock(p, n = 3) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .9); for (let i = 0; i < n; i++) { osc(t + i * .32, .2, d, 110, 'sine', .9, 70); nz(t + i * .32, .08, d, 700, 2, 'bandpass', .6); } },
   glass(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .9); for (let i = 0; i < 14; i++) osc(t + rnd() * .3, .3 + rnd() * .6, d, 2000 + rnd() * 5000, 'sine', .08); nz(t, .5, d, 5000, 1, 'highpass', .6); },
+  ring(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .6); for (let i = 0; i < 2; i++) for (let k = 0; k < 16; k++) osc(t + i * .55 + k * .025, .022, d, k % 2 ? 980 : 1180, 'square', .07); },
   flick() { if (!ok()) return; const t = ctx.currentTime, d = out(null, .1); nz(t, .03, d, 4000, 2, 'bandpass', .2, .001); },
 };

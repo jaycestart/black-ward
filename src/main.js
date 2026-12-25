@@ -47,7 +47,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
   await new Promise(r => setTimeout(r, 30));
   const LV = {F4: buildLevel(mapF4()), B1: buildLevel(mapB1())};
   for (const k in LV) { scene.add(LV[k].root); LV[k].root.visible = false; }
-  const C = {long: makeCreature('long'), ceil: makeCreature('ceil'), patient: makeCreature('patient')};
+  const C = {long: makeCreature('long'), ceil: makeCreature('ceil'), patient: makeCreature('patient'), nurse: makeCreature('nurse')};
   for (const k in C) { scene.add(C[k].obj); C[k].attachHair(scene); C[k].obj.visible = false; }
 
   // ---------- 게임 상태 ----------
@@ -160,7 +160,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     const back = V(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); // 플레이어가 보는 방향
     let d = .7; while (d > .35 && G.lv.blocked(P.pos.x + back.x * d, P.pos.z + back.z * d)) d -= .05;
     c.obj.visible = true; c.obj.position.set(P.pos.x + back.x * d, 0, P.pos.z + back.z * d); c.obj.rotation.y = Math.atan2(-back.x, -back.z);
-    G.jumpT = 0; G.jumpWho = who; c.lookW = 1; c.play(who === 'patient' ? 'Zombie_Scratch' : who === 'ceil' ? 'Zombie_Scratch' : 'Punch_Cross', .05, 1.4); c.pose.headUp = who === 'patient' ? .8 : .2; c.pose.lean = who === 'long' ? .75 : 0; G.jumpBack = back.clone();
+    G.jumpT = 0; G.jumpWho = who; c.lookW = 1; c.play(who === 'long' ? 'Punch_Cross' : 'Zombie_Scratch', .05, 1.4); c.pose.headUp = who === 'patient' ? .8 : .2; c.pose.lean = who === 'long' ? .75 : 0; G.jumpBack = back.clone();
     S.sting(1.2); S.scream(c.obj.position.clone().setY(1.6), 1.6); P.shake = 1.2; G.flash(.25);
     await G.wait(1.5); G.fade(1, .08); await G.wait(.6); c.obj.visible = false; G.state = 'dead'; show('dead'); document.exitPointerLock?.();
   };
