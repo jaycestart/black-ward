@@ -1,0 +1,1 @@
+export default async({ev})=>{ console.log(await ev(`(()=>{const f=window.__fc||[];const ys=f.map(a=>a[1]);return JSON.stringify({n:f.length,ymin:Math.min(...ys),ymax:Math.max(...ys),zmax:Math.max(...f.map(a=>a[2])),sample:f.filter((a,i)=>i%Math.ceil(f.length/30)==0)})})()`)); }

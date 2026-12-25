@@ -1,0 +1,18 @@
+// 헤드리스 크롬으로 페이지를 띄워 장면 스크립트를 돌린다. node tools/shot.mjs <장면.mjs> <출력폴더> [page=index.html]
+import {spawn} from 'child_process';import fs from 'fs';import path from 'path';import http from 'http';import os from 'os';import {pathToFileURL} from 'url';
+const [,,scene,out,page='index.html']=process.argv,W=+(process.env.W||1280),H=+(process.env.H||720);const root=path.resolve(import.meta.dirname,'..');
+const MT={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.glb':'model/gltf-binary','.png':'image/png','.webmanifest':'application/json'};
+const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]),pv=u.startsWith('/playverse/'),f=pv?path.join(root,'../game-portal',u.slice(11)):path.join(root,u);if(!(pv||f.startsWith(root))||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MT[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)}).listen(0,'127.0.0.1');
+await new Promise(r=>srv.on('listening',r));const url=`http://127.0.0.1:${srv.address().port}/${page}`;const prof=fs.mkdtempSync(path.join(os.tmpdir(),'bwshot-'));
+const ch=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',[...(process.env.HEAD?['--start-maximized']:['--headless=new']),'--remote-debugging-port=0',`--user-data-dir=${prof}`,`--window-size=${W},${H}`,'--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist','--mute-audio','--no-first-run','about:blank'],{stdio:['ignore','ignore','pipe']});
+const ws=await new Promise((res,rej)=>{let b='';ch.stderr.on('data',d=>{b+=d;const m=b.match(/ws:\/\/\S+/);if(m)res(m[0])});setTimeout(()=>rej('chrome timeout'),20000)});
+const t=(await(await fetch(`http://127.0.0.1:${new URL(ws).port}/json`)).json()).find(x=>x.type==='page');const s=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>s.onopen=r);let id=0;const P={};
+s.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&P[m.id]){P[m.id](m);delete P[m.id]}else if(m.method==='Runtime.consoleAPICalled')console.log('[con]',m.params.type,m.params.args.map(a=>a.value||a.description||'').join(' ').slice(0,1500));else if(m.method==='Runtime.exceptionThrown')console.log('[EXC]',(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text).slice(0,900))};
+const cmd=(method,params={})=>new Promise(r=>{const i=++id;P[i]=r;s.send(JSON.stringify({id:i,method,params}))});
+const ev=async x=>{const r=await cmd('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true});if(r.result?.exceptionDetails)console.log('[eval]',r.result.exceptionDetails.exception?.description);return r.result?.result?.value};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const shot=async n=>{const r=await cmd('Page.captureScreenshot',{format:'jpeg',quality:88});fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,n+'.jpg'),Buffer.from(r.result.data,'base64'));console.log('shot',n)};
+const kill=setTimeout(()=>{console.log('TIMEOUT');ch.kill();process.exit(1)},+(process.env.MAX||100)*1000);
+try{await cmd('Runtime.enable');await cmd('Page.enable');if(!process.env.HEAD)await cmd('Emulation.setDeviceMetricsOverride',{width:W,height:H,deviceScaleFactor:1,mobile:false});await cmd('Page.navigate',{url:process.env.FILE?pathToFileURL(path.join(root,page)).href:url});
+ let ok;for(let i=0;i<80&&!ok;i++){await wait(250);ok=await ev('!!window.BW?.ready')}console.log('boot',!!ok);
+ await(await import(pathToFileURL(path.resolve(scene)))).default({ev,shot,wait,cmd})}catch(e){console.log('ERR',e)}finally{clearTimeout(kill);s.close();ch.kill();srv.close();setTimeout(()=>{try{fs.rmSync(prof,{recursive:true,force:true})}catch(e){}process.exit()},600)}

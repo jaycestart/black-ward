@@ -1,0 +1,21 @@
+<!doctype html><html lang="ko"><head><link rel="icon" href="icon-512.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>검은 병동</title>
+<meta name="description" content="정전된 폐병원에서 빠져나가야 한다. 1인칭 3D 공포 게임."><link rel="icon" href="icon.png"><link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/jsm/"}}</script></head>
+<body><canvas id="cv"></canvas>
+<div id="slats"></div><div id="vig"></div>
+<div id="hud"><div id="obj"></div><div id="prompt"></div><div id="dot"></div><div id="sub"></div><div id="stam"><i></i></div></div>
+<div id="note" class="ov hidden"><div class="paper"><div id="noteT"></div><small>E · 클릭 · 화면을 눌러 닫기</small></div></div>
+<div id="pad" class="ov hidden"><div class="kp"><div id="padD">____</div><div id="padK"></div><small>숫자 키 · Backspace 지우기 · Esc 닫기</small></div></div>
+<div id="fade"></div><div id="flash"></div>
+<div id="tui"><div id="joy"><i id="knob"></i></div>
+ <div class="tb" id="tRun">달리기</div><div class="tb" id="tCrouch">숙이기</div><div class="tb" id="tTorch">손전등</div><div class="tb" id="tUse">손</div><div class="tb" id="tPause">Ⅱ</div></div>
+<div id="warn" class="scr"><div class="box"><h2>주의</h2><p>이 게임에는 <b>갑자기 놀라게 하는 장면</b>, 큰 소리, 피, 그리고 <b>빠르게 깜빡이는 빛</b>이 나옵니다.<br>빛에 민감하거나 심장이 약하다면 하지 마세요.</p><p class="dim">헤드폰을 쓰면 소리가 어디서 나는지 들립니다.</p><button id="warnOk">알겠습니다</button></div></div>
+<div id="title" class="scr hidden"><div class="box"><h1>검은 병동</h1><p class="dim">정전된 폐병원. 엘리베이터는 멈췄고, 무언가 복도를 걷고 있다.</p><button id="start">시작</button><button id="cont" class="hidden">이어하기</button>
+ <div class="keys"><b>WASD</b> 이동 · <b>마우스/화살표</b> 둘러보기 · <b>Shift</b> 달리기 · <b>C</b> 숙이기 · <b>F</b> 손전등 · <b>E</b> 줍기·열기·숨기 · <b>Esc</b> 멈춤<br>컨트롤러·태블릿도 됩니다</div>
+ <label class="opt">밝기 <input id="gam" type="range" min="0.6" max="1.8" step="0.05" value="1"></label><label class="opt">소리 <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label></div></div>
+<div id="pause" class="scr hidden"><div class="box"><h2>멈춤</h2><div id="inv"></div><button id="resume">계속</button><button id="restart">마지막 저장 지점부터</button>
+ <label class="opt">밝기 <input id="gam2" type="range" min="0.6" max="1.8" step="0.05" value="1"></label><label class="opt">소리 <input id="vol2" type="range" min="0" max="1" step="0.05" value="1"></label><label class="opt">감도 <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></label></div></div>
+<div id="dead" class="scr hidden"><div class="box"><h2 class="red">죽었다</h2><button id="retry">다시</button></div></div>
+<div id="end" class="scr hidden"><div class="box"><h1>탈출</h1><p id="endT"></p><p class="dim small">캐릭터·동작: Quaternius (CC0) · 그래픽: three.js (MIT) · 모든 소리와 무늬는 코드로 만들었습니다</p><button id="again">처음으로</button></div></div>
+<div id="load" class="scr"><div class="box"><h1>검은 병동</h1><p id="ld" class="dim">병원을 짓는 중…</p></div></div>
+<script type="module" src="src/main.js"></script></body></html>
