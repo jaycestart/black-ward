@@ -250,6 +250,17 @@ const SPECS = {
   nurse: {sub: 0, headSub: 2, relax: 1, scale: 1.04, len: {neck_01: 1.6, Head: 1.08, lowerarm_l: 1.15, lowerarm_r: 1.15, hand_l: 1.2, hand_r: 1.2,
       ...Object.fromEntries(['l', 'r'].flatMap(s => ['index', 'middle', 'ring', 'pinky'].flatMap(f => [[`${f}_02_${s}`, 1.5], [`${f}_03_${s}`, 1.6], [`${f}_04_leaf_${s}`, 1.6]])))},
     sculpt(b, p, n, W) { return starved(b, p, n, W, .8); }},
+  // 집도의: 두꺼운 수술복, 마스크와 반사경, 오른손의 톱
+  surgeon: {sub: 1, headSub: 0, relax: 2, scale: 1.17, len: {lowerarm_l: 1.08, lowerarm_r: 1.08, hand_l: 1.1, hand_r: 1.1, spine_03: 1.08, neck_01: 1.15},
+    sculpt(b, p, n, W) { const r = {d: 0, c: [.75, .72, .7]}; if (/spine|clavicle/.test(b)) r.d += .018; if (HAND.test(b)) { r.c = [.12, .13, .12]; r.d += .003; } return r; }},
+  // 조문객: 검은 면사포와 상복
+  mourner: {sub: 0, headSub: 2, relax: 1, scale: 1.03, len: {neck_01: 1.35, Head: 1.12, lowerarm_l: 1.18, lowerarm_r: 1.18, hand_l: 1.25, hand_r: 1.25,
+      ...Object.fromEntries(['l', 'r'].flatMap(s => ['index', 'middle', 'ring', 'pinky'].flatMap(f => [[`${f}_02_${s}`, 1.7], [`${f}_03_${s}`, 1.8], [`${f}_04_leaf_${s}`, 1.8]])))},
+    sculpt(b, p, n, W) { const r = face(b, p, n, W, starved(b, p, n, W, .8), 1.15); if (b === 'Head' && n.z > .2) for (const s of [-1, 1]) if (Math.abs(p.x - s * .034) < .008 && p.y < W.Head.y + .11 && p.y > W.Head.y - .02) r.c = [.05, .04, .05]; return r; }},
+  // 기는 자: 다리가 없는 무덤지기
+  crawler: {sub: 1, headSub: 1, relax: 1, scale: 1.1, len: {calf_l: .14, calf_r: .14, foot_l: .1, foot_r: .1, ball_l: .3, ball_r: .3, lowerarm_l: 1.35, lowerarm_r: 1.35, hand_l: 1.45, hand_r: 1.45, spine_02: 1.15, Head: 1.3,
+      ...Object.fromEntries(['l', 'r'].flatMap(s => ['index', 'middle', 'ring', 'pinky'].flatMap(f => [[`${f}_02_${s}`, 1.7], [`${f}_03_${s}`, 1.7], [`${f}_04_leaf_${s}`, 1.7]])))},
+    sculpt(b, p, n, W) { const r = face(b, p, n, W, starved(b, p, n, W, 1.35), 1.35); if (/calf|foot|ball/.test(b)) r.c = [.25, .08, .07]; else r.c = mixC(r.c, [.5, .52, .42], .45); return r; }},
   patient: {sub: 0, headSub: 2, relax: 1, scale: 1, len: {Head: 1.1},
     sculpt(b, p, n, W) { const r = starved(b, p, n, W, .6); return face(b, p, n, W, r, 1); }},
 };
@@ -300,10 +311,10 @@ function teeth(R, cy, rx, ry, count) {
 
 // ---------- 만들기 ----------
 export function makeCreature(kind, tint = 0x8a3a30) {
-  const spec = SPECS[kind] || SPECS.raw, src = kind === 'long' || kind === 'raw' ? LIB.male : LIB.female;
+  const spec = SPECS[kind] || SPECS.raw, src = /long|raw|surgeon|crawler/.test(kind) ? LIB.male : LIB.female;
   const obj = new THREE.Group(), body = skClone(src); obj.add(body);
   const R = rebuild(body, spec), {bones, main} = R;
-  main.material = kind === 'friend' ? new THREE.MeshStandardMaterial({color: tint, roughness: .9}) : kind === 'raw' ? new THREE.MeshStandardMaterial({color: 0x999999}) : skinMat(kind === 'patient' ? 'patient' : kind);
+  main.material = kind === 'friend' ? new THREE.MeshStandardMaterial({color: tint, roughness: .9}) : kind === 'raw' ? new THREE.MeshStandardMaterial({color: 0x999999}) : skinMat({surgeon: 'patient', mourner: 'patient', crawler: 'long'}[kind] || kind);
   const C = {kind, obj, body, bones, mesh: main, mixer: new THREE.AnimationMixer(body), act: null, hair: null, t: 0, twitch: 0, look: null, lookW: 0, stut: 0, stAcc: 0, pose: {}};
   if (kind === 'long') {
     teeth(R, R.W1.Head.y + .085, .028, .088, 58);
@@ -337,6 +348,45 @@ export function makeCreature(kind, tint = 0x8a3a30) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.088, .1, .075, 20, 1, true, Math.PI * .2, Math.PI * 1.6), new THREE.MeshStandardMaterial({color: 0xcfc6b4, roughness: .9, side: THREE.DoubleSide}));
     cap.position.set(0, H.y + .2, H.z - .015); cap.rotation.x = -.35; const cross = new THREE.Mesh(new THREE.BoxGeometry(.028, .028, .004), new THREE.MeshStandardMaterial({color: 0x7a0a08})); cross.position.set(0, H.y + .2, H.z + .085); cross.rotation.x = -.35;
     const g = new THREE.Group(); g.add(cap, cross); body.add(g); g.updateMatrixWorld(true); bones.Head.updateMatrixWorld(true); for (const m of [cap, cross]) bones.Head.attach(m);
+  }
+  if (kind === 'surgeon') {
+    const W = R.W1, H = W.Head, t = clothSet(.42, [.4, .56, .52]); for (const q of [t.albedo, t.normal]) q.repeat.set(2, 2);
+    const cl = new THREE.MeshStandardMaterial({map: t.albedo, normalMap: t.normal, roughness: .92, side: THREE.DoubleSide, vertexColors: true}), std = (color, roughness = .7, o) => new THREE.MeshStandardMaterial({color, roughness, side: THREE.DoubleSide, ...o});
+    // 가운과 핏자국 앞치마
+    garment(R, b => /spine|pelvis|clavicle|upperarm|lowerarm|neck/.test(b), (b, p) => (/spine|pelvis/.test(b) ? .03 : .02) + Math.sin(p.y * 52 + p.x * 22) * .004, cl, (b, p, n) => { const ap = n.z > .1 && Math.abs(p.x) < .17 && p.y < W.spine_03.y + .12; const sp = Math.sin(p.x * 23 + 2 * Math.sin(p.y * 13)) * Math.sin(p.y * 15 + 2.4 * Math.sin(p.x * 19 + 1)) + Math.sin(p.x * 61 + p.y * 47) * .3; return ap ? mixC([.4, .42, .38], [.2, .012, .01], Math.min(1, Math.max(0, sp + .25 + (W.spine_02.y - p.y) * 1.5) * 1.2)) : /lowerarm/.test(b) ? mixC([.42, .46, .43], [.2, .03, .02], .75) : [.44, .5, .46]; });
+    garment(R, b => /thigh|calf/.test(b), (b, p) => .016 + Math.sin(p.y * 40) * .003, std(0x26322f, .95)); garment(R, b => /foot|ball/.test(b), () => .012, std(0x0c0d0c, .4));
+    const hold = (bone, o, pos, rot, sc) => { o.position.copy(pos); if (rot) o.rotation.set(...rot); if (sc) o.scale.set(...sc); o.traverse(m => { m.castShadow = true; }); body.add(o); o.updateMatrixWorld(true); bones[bone].updateMatrixWorld(true); bones[bone].attach(o); return o; };
+    const M3 = (g, m) => new THREE.Mesh(g, m), pv = W.pelvis;
+    { const len = pv.y - W.foot_l.y - .16, g = new THREE.CylinderGeometry(.165, .27, len, 30, 8, true), q = g.attributes.position, col = new Float32Array(q.count * 3); for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), k = 1 + Math.sin(a * 9) * .05 * (.5 - y / len) + (Math.abs(a) > 2.9 ? -.05 : 0); q.setX(i, x * k); q.setZ(i, z * k * .82); const f = Math.abs(a) < .7, d = Math.max(0, .5 - y / len) * .7 + (Math.sin(a * 17 + y * 13) * .5 + .5) * .4; col.set(f ? mixC([.4, .42, .38], [.17, .012, .01], Math.min(1, d + .25)) : mixC([.44, .5, .46], [.2, .03, .03], Math.max(0, d - .35)), i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); g.translate(0, -len / 2, 0); C.skirt = M3(g, cl); C.skirt.castShadow = true; C.skirt.frustumCulled = false; C.skirtY = 1; obj.add(C.skirt); }
+    garment(R, (b, p) => b === 'Head' && p.y < H.y + .085 && p.z > H.z - .06, () => .013, std(0xffffff, .95, {vertexColors: true}), (b, p, n) => mixC([.36, .37, .33], [.16, .015, .01], Math.exp(-((p.x + .012) ** 2 + (p.y - H.y - .035) ** 2) / .0009) + Math.max(0, Math.sin(p.x * 90) * Math.sin(p.y * 70)) * .25));
+    garment(R, (b, p) => b === 'Head' && p.y > H.y + .145, () => .016, std(0x4f6f68, .95));
+    let fz = -1; R.P.forEach((p, i) => { if (R.dom[i] === 'Head' && Math.abs(p.x) < .05 && Math.abs(p.y - (H.y + .118)) < .02) fz = Math.max(fz, p.z); });
+    for (const q of [-1, 1]) { hold('Head', M3(new THREE.CylinderGeometry(.027, .03, .03, 18), std(0x15120f, .5, {metalness: .5})), V(q * .034, H.y + .118, fz + .002), [Math.PI / 2, 0, 0]); hold('Head', M3(new THREE.CircleGeometry(.022, 18), std(0x20140a, .1, {emissive: 0xc8782a, emissiveIntensity: .35})), V(q * .034, H.y + .118, fz + .0185)); }
+    hold('Head', M3(new THREE.TorusGeometry(.1, .008, 6, 28), std(0x1a1512, .8)), V(0, H.y + .165, H.z + .012), [Math.PI / 2 - .12, 0, 0], [1, 1.16, 1]);
+    const dish = new THREE.Group(), d1 = M3(new THREE.SphereGeometry(.075, 22, 8, 0, 6.29, 0, .75), std(0xd8dcd8, .12, {metalness: 1, emissive: 0x20262a})); d1.rotation.x = -Math.PI / 2; d1.position.z = .055; dish.add(d1, M3(new THREE.TorusGeometry(.05, .005, 6, 22), std(0x777777, .3, {metalness: .9}))); hold('Head', dish, V(.012, H.y + .205, fz + .02), [-.35, .15, 0]);
+    // 뼈톱
+    const saw = new THREE.Group(), stl = std(0x9a9c98, .3, {metalness: .85}); const S = new THREE.Shape(); S.moveTo(0, 0); S.lineTo(.4, .015); S.lineTo(.41, .075); S.lineTo(0, .1); for (let i = 0; i < 1; i++) S.lineTo(0, 0); const bl = M3(new THREE.ExtrudeGeometry(S, {depth: .004, bevelEnabled: false}), stl); saw.add(bl); for (let i = 0; i < 26; i++) { const c = M3(new THREE.ConeGeometry(.007, .014, 3), stl); c.position.set(.01 + i * .015, -.002 + i * .0006, .002); c.rotation.z = Math.PI; saw.add(c); } const hd = M3(new THREE.TorusGeometry(.045, .013, 8, 16), std(0x3a2416, .6)); hd.position.set(-.045, .05, .002); saw.add(hd); const bt = M3(new THREE.PlaneGeometry(.22, .06), std(0x4a0a08, .4)); bt.position.set(.25, .04, .0065); saw.add(bt);
+    const h = W.hand_r, dir = W.middle_01_r.clone().sub(h).normalize(); body.add(saw); saw.position.copy(h).addScaledVector(dir, .1); saw.quaternion.setFromUnitVectors(V(1, 0, 0), V(0, -.5, 1).normalize()); saw.traverse(m => { m.castShadow = true; }); saw.updateMatrixWorld(true); bones.hand_r.updateMatrixWorld(true); bones.hand_r.attach(saw); C.saw = saw;
+  }
+  if (kind === 'mourner') {
+    const W = R.W1, H = W.Head, blk = (o) => new THREE.MeshStandardMaterial({color: 0x2a2830, roughness: .85, side: THREE.DoubleSide, ...o});
+    garment(R, b => /spine|pelvis|clavicle|upperarm|lowerarm|thigh|calf|foot|ball/.test(b), (b, p) => (/spine|clav/.test(b) ? .032 : .016) + Math.sin(p.y * 60 + p.x * 25) * .003, blk());
+    const pv = W.pelvis, len = pv.y + .06, g = new THREE.CylinderGeometry(.13, .4, len, 40, 10, true), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), a = Math.atan2(x, z), t = .5 - y / len, k = 1 + Math.sin(a * 11 + t) * .09 * t + Math.sin(a * 5) * .05 * t; q.setX(i, x * k); q.setZ(i, z * k); q.setY(i, y - Math.max(0, t - .85) * .3 * (Math.sin(a * 7) * .5 + .5)); } g.translate(0, -len / 2, 0); g.computeVertexNormals();
+    // 치마는 골반을 따라가되 늘 곧게 선다
+    C.skirt = new THREE.Mesh(g, blk({roughness: .95})); C.skirt.castShadow = true; C.skirtY = pv.y + .05; obj.add(C.skirt); C.skirt.frustumCulled = false;
+    const vt = document.createElement('canvas'); vt.width = vt.height = 128; { const x = vt.getContext('2d'); x.fillStyle = 'rgba(10,9,12,.62)'; x.fillRect(0, 0, 128, 128); x.strokeStyle = 'rgba(0,0,0,.95)'; x.lineWidth = 1; for (let i = -128; i < 128; i += 5) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 128, 128); x.moveTo(i + 128, 0); x.lineTo(i, 128); x.stroke(); } x.fillStyle = 'rgba(0,0,0,.95)'; for (let i = 0; i < 14; i++) { x.beginPath(); x.arc(rnd() * 128, rnd() * 128, 5, 0, 7); x.fill(); } }
+    const vm = new THREE.CanvasTexture(vt); vm.wrapS = vm.wrapT = THREE.RepeatWrapping; vm.repeat.set(3, 2); vm.colorSpace = THREE.SRGBColorSpace;
+    const pts = [[.001, .235], [.06, .228], [.1, .2], [.122, .15], [.128, .08], [.135, 0], [.16, -.1], [.2, -.2], [.23, -.32]].map(a => new THREE.Vector2(...a)), vg = new THREE.LatheGeometry(pts, 36), vq = vg.attributes.position; for (let i = 0; i < vq.count; i++) { const x = vq.getX(i), y = vq.getY(i), z = vq.getZ(i), a = Math.atan2(x, z), t = Math.max(0, .12 - y); const k = 1 + Math.sin(a * 13) * t * .22 + Math.sin(a * 6 + 1) * t * .15; vq.setX(i, x * k); vq.setZ(i, z * k * 1.08 + .01); } vg.computeVertexNormals();
+    const veil = new THREE.Mesh(vg, new THREE.MeshStandardMaterial({map: vm, transparent: true, roughness: .9, side: THREE.DoubleSide, depthWrite: false})); veil.position.copy(H); body.add(veil); veil.updateMatrixWorld(true); bones.Head.updateMatrixWorld(true); bones.Head.attach(veil); C.veil = veil;
+    // 어깨를 덮는 숄
+    const sy = W.spine_03.y, sh = new THREE.LatheGeometry([[.055, .27], [.1, .2], [.19, .13], [.215, .02], [.21, -.12], [.225, -.24], [.235, -.3]].map(a => new THREE.Vector2(...a)), 32), sq = sh.attributes.position; for (let i = 0; i < sq.count; i++) { const x = sq.getX(i), y = sq.getY(i), z = sq.getZ(i), a = Math.atan2(x, z), t = Math.max(0, .15 - y); const k = 1 + Math.sin(a * 9) * t * .16; sq.setX(i, x * k * 1.02); sq.setZ(i, z * k * .8); sq.setY(i, y + Math.sin(a * 8) * t * .05); } sh.computeVertexNormals();
+    const shw = new THREE.Mesh(sh, blk({color: 0x34323c, roughness: .95})); shw.position.set(0, sy, W.spine_03.z + .015); shw.castShadow = true; shw.frustumCulled = false; body.add(shw); shw.updateMatrixWorld(true); bones.spine_03.updateMatrixWorld(true); bones.spine_03.attach(shw);
+  }
+  if (kind === 'crawler') {
+    const H = R.W1.Head, t = clothSet(.3, [.22, .2, .16]); garment(R, (b, p) => /spine|clavicle|pelvis/.test(b) || (/upperarm/.test(b) && Math.sin(p.x * 60 + p.z * 90) > -.3), (b, p) => .012 + Math.sin(p.y * 44 + p.x * 31) * .006, new THREE.MeshStandardMaterial({map: t.albedo, normalMap: t.normal, roughness: 1, side: THREE.DoubleSide}));
+    // 빛에 번들거리는 눈
+    let fz = -1; R.P.forEach((p, i) => { if (R.dom[i] === 'Head' && Math.abs(p.x) < .05 && Math.abs(p.y - (H.y + .15)) < .03) fz = Math.max(fz, p.z); });
+    C.eyes = [-1, 1].map(q => { const e = new THREE.Mesh(new THREE.SphereGeometry(.0075, 10, 8), new THREE.MeshBasicMaterial({color: 0xb8c890})); e.position.set(q * .034, H.y + .118, fz - .022); body.add(e); e.updateMatrixWorld(true); bones.Head.updateMatrixWorld(true); bones.Head.attach(e); return e; });
   }
   if (kind === 'friend') {
     // 함께 온 친구: 온몸을 덮는 작업복, 안전모, 얼굴을 다 가리는 방독면, 장갑, 장화, 배낭. 살이 드러나는 곳이 없다
@@ -380,12 +430,19 @@ export function makeCreature(kind, tint = 0x8a3a30) {
   }
   if (kind === 'patient') garment(R, (b, p) => /spine|pelvis|clavicle/.test(b) || (/upperarm/.test(b)) || (/thigh/.test(b) && p.y > R.W1.calf_l.y + .2), (b, p) => .014 + Math.sin(p.y * 70 + p.x * 30) * .003, new THREE.MeshStandardMaterial({...(() => { const t = clothSet(.75, [.58, .56, .48]); t.albedo.repeat.set(2, 2); t.normal.repeat.set(2, 2); return {map: t.albedo, normalMap: t.normal}; })(), roughness: .92, side: THREE.DoubleSide}));
   body.updateMatrixWorld(true);
-  const lift = -Math.min(R.D.ball_l.y, R.D.foot_l.y);
+  const lift = kind === 'crawler' ? 0 : -Math.min(R.D.ball_l.y, R.D.foot_l.y);
   body.position.y = lift; obj.scale.setScalar(spec.scale || 1);
   C.play = (name, fade = .35, speed = 1) => { const clip = LIB.clips[name]; if (!clip) return; const a = C.mixer.clipAction(clip); a.setEffectiveTimeScale(speed); if (C.act === a) return; a.reset().play(); if (C.act) a.crossFadeFrom(C.act, fade, false); C.act = a; C.actName = name; };
   C.setSpeed = s => { if (C.act) C.act.setEffectiveTimeScale(s); };
   const q = new THREE.Quaternion(), e = new THREE.Euler();
   const add = (bn, x, y, z) => { const b = bones[bn]; if (!b) return; q.setFromEuler(e.set(x, y, z)); b.quaternion.multiply(q); };
+  // 뼈를 원하는 자리로 향하게 한다(팔 뻗기·얼굴 가리기·바닥 짚기)
+  const aim = (bn, ch, to) => { const b = bones[bn]; b.updateWorldMatrix(true, false); bones[ch].updateWorldMatrix(false, false); const o = b.getWorldPosition(V()), d = bones[ch].getWorldPosition(V()).sub(o).normalize(), w = to.clone().sub(o).normalize(), r = new THREE.Quaternion().setFromUnitVectors(d, w); b.quaternion.copy(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(r.multiply(b.getWorldQuaternion(new THREE.Quaternion())))); };
+  C.arm = (sd, to, pole) => {
+    const u = bones['upperarm_' + sd], l = bones['lowerarm_' + sd], h = bones['hand_' + sd]; u.updateWorldMatrix(true, true); const s = u.getWorldPosition(V()), e = l.getWorldPosition(V()), w = h.getWorldPosition(V()), a = s.distanceTo(e), b = e.distanceTo(w), d = to.clone().sub(s), L = Math.min(a + b - .005, Math.max(Math.abs(a - b) + .01, d.length())); d.normalize();
+    const x = (a * a - b * b + L * L) / (2 * L), y = Math.sqrt(Math.max(0, a * a - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), el = s.clone().addScaledVector(d, x).addScaledVector(p, y); aim('upperarm_' + sd, 'lowerarm_' + sd, el); aim('lowerarm_' + sd, 'hand_' + sd, s.addScaledVector(d, L));
+  };
+  C.gait = 0; C.gaitV = 0;
   C.headQ = new THREE.Quaternion(); C.tw = new THREE.Quaternion(); C.twT = new THREE.Quaternion();
   C.update = (dt, cam) => {
     C.t += dt;
@@ -395,6 +452,19 @@ export function makeCreature(kind, tint = 0x8a3a30) {
     if (kind === 'long') { add('spine_02', -.28 - (P.lean || 0), 0, 0); add('spine_03', -.14, 0, .05); add('neck_01', -.3, 0, 0); add('Head', .35 + (P.headUp || 0), 0, .38 + (P.tilt || 0)); add('clavicle_l', 0, 0, .08); add('clavicle_r', 0, 0, -.08); }
     if (kind === 'patient') { add('neck_01', -.5 + (P.headUp || 0) * .5, 0, 0); add('Head', -.4 + (P.headUp || 0) * 1.1, 0, .15); }
     if (kind === 'nurse') { add('spine_03', .08, 0, 0); add('neck_01', 0, 0, .28 + (P.tilt || 0)); add('Head', -.05, 0, .3 + (P.tilt || 0) * .6); }
+    if (kind === 'surgeon') { obj.updateMatrixWorld(true); const o3 = n => obj.worldToLocal(bones[n].getWorldPosition(V())), pw = o3('pelvis'), a = o3('calf_l'), b = o3('calf_r'), lo = Math.min(a.z, b.z), hi = Math.max(a.z, b.z); C.skirt.position.set(pw.x, pw.y + .06, (lo + hi) / 2 * .55 + pw.z * .45 + .01); C.skirt.scale.set(1, 1, Math.max(1, (hi - lo + .3) / .36)); add('spine_02', -.12, 0, 0); add('neck_01', -.18, 0, 0); add('Head', .12, 0, .12 + (P.tilt || 0)); if (P.saw > .01) { const w = V(-.2, 1.25 + P.saw * .75, .3 + P.saw * .15); obj.updateMatrixWorld(true); const now = bones.hand_r.getWorldPosition(V()); C.arm('r', now.lerp(obj.localToWorld(w), P.saw), V(-1, 0, -.3).applyQuaternion(obj.quaternion)); } }
+    if (kind === 'mourner') {
+      const k = P.kneel || 0, r = P.reach || 0; add('spine_02', -.1 - k * .35, 0, 0); add('neck_01', -.15 - k * .35, 0, 0); body.position.y = lift - k * .4; obj.updateMatrixWorld(true);
+      if (k > .02 || r > .02) for (const q of ['l', 'r']) { const s = q === 'l' ? 1 : -1, now = bones['hand_' + q].getWorldPosition(V()), hd = bones.Head.getWorldPosition(V()), f = V(0, 0, 1).applyQuaternion(obj.quaternion), side = V(s, 0, 0).applyQuaternion(obj.quaternion); const cry = hd.clone().addScaledVector(f, .17).addScaledVector(side, .045).add(V(0, -.03 + Math.sin(C.t * 7) * .006, 0)), rc = hd.clone().addScaledVector(f, .62).addScaledVector(side, .16).add(V(0, -.12 + Math.sin(C.t * 9 + s) * .05, 0)); const to = now.lerp(k > r ? cry : rc, Math.max(k, r)); C.arm(q, to, side.multiplyScalar(.6).add(V(0, -1, 0))); }
+      const pw = obj.worldToLocal(bones.pelvis.getWorldPosition(V())); C.skirt.position.set(pw.x, pw.y + .05, pw.z + k * .22); const a = obj.worldToLocal(bones.calf_l.getWorldPosition(V())), b = obj.worldToLocal(bones.calf_r.getWorldPosition(V())), sp = Math.abs(a.z - b.z); if (k < .5) C.skirt.position.z += ((a.z + b.z) / 2 - pw.z) * .5; C.skirt.scale.set(1 + k * .35, Math.max(.2, (pw.y + .05) / C.skirtY), 1 + k * .55 + (k < .5 ? sp * 1.1 : 0));
+    }
+    if (kind === 'crawler') {
+      // 엎드려 두 팔로 몸을 끈다
+      body.rotation.x = 1.27; body.position.set(0, .02, -1.02); C.gait += dt * C.gaitV; add('spine_02', -.12, Math.sin(C.gait) * .14, 0); add('spine_03', -.14, Math.sin(C.gait) * .16, 0); add('neck_01', -.45, 0, 0); add('Head', -.5, 0, Math.sin(C.t * .9) * .25);
+      for (const q of ['l', 'r']) for (const n of ['thigh_']) { bones[n + q].scale.set(.8, .55, .8); }
+      obj.updateMatrixWorld(true); const mv = Math.min(1, C.gaitV / 3);
+      for (const q of ['l', 'r']) { const s = q === 'l' ? 1 : -1, ph = C.gait + (s > 0 ? 0 : Math.PI), z = .62 + Math.cos(ph) * .3 * (.3 + mv * .7), y = .06 + Math.max(0, Math.sin(ph)) * .2 * mv + (P.reach || 0) * .7; C.arm(q, obj.localToWorld(V(s * (.34 - (P.reach || 0) * .2), y, z + (P.reach || 0) * .35)), V(s * .8, .9, -.2).applyQuaternion(obj.quaternion)); }
+    }
     if (kind === 'ceil') { add('neck_01', .45 * (P.twist ?? 1), 0, 0); add('Head', .7 * (P.twist ?? 1), 0, Math.PI * .5 * (P.twist ?? 1)); }
     // 경련: 목이 엉뚱한 방향으로 순간 꺾였다가 돌아온다
     C.twitch -= dt; if (C.twitch < 0 && kind !== 'friend') { C.twitch = .25 + Math.random() * (P.calm ? 4 : 1.6); C.twT.setFromEuler(e.set((Math.random() - .5) * .7, (Math.random() - .5) * 1.1, (Math.random() - .5) * 1.2)); if (Math.random() < .3) C.twT.identity(); if (Math.random() < .15 && !P.noStut) C.stut = .6 + Math.random() * 1.2; }

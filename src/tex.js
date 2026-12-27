@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 let seed = 1;
+export const TQ = {n: 1024}; // 큰 무늬의 크기(휴대폰은 512)
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 export const srand = s => { seed = s || 1; };
 
@@ -69,7 +70,7 @@ export function skinSet(kind) {
 
 // 바닥: 낡은 병원 리놀륨 타일, 얼룩과 긁힘
 export function floorSet(kind = 'ward') {
-  srand(kind === 'ward' ? 5 : 11); const N = 1024, T = 4, g = fbm(N, 4, 6), s = fbm(N, 16, 4), st = fbm(N, 3, 5), sc = ridge(fbm(N, 24, 2), .01);
+  srand(kind === 'ward' ? 5 : 11); const N = TQ.n, T = 4, g = fbm(N, 4, 6), s = fbm(N, 16, 4), st = fbm(N, 3, 5), sc = ridge(fbm(N, 24, 2), .01);
   const A = kind === 'ward' ? [.62, .64, .58] : [.42, .42, .40], B = kind === 'ward' ? [.46, .52, .48] : [.36, .36, .35];
   const tileOf = (x, y) => { const tx = (x / (N / T)) | 0, ty = (y / (N / T)) | 0; return [tx, ty, (x % (N / T)) / (N / T), (y % (N / T)) / (N / T)]; };
   const h = new Float32Array(N * N);
@@ -89,7 +90,7 @@ export function floorSet(kind = 'ward') {
 
 // 벽: 위는 벗겨진 연녹색 칠, 아래는 짙은 띠. 물 얼룩이 흘러내린다.
 export function wallSet(kind = 'ward') {
-  srand(kind === 'ward' ? 23 : 29); const N = 1024, g = fbm(N, 4, 6), peel = fbm(N, 8, 5, .55), fine = fbm(N, 48, 2), drip = new Float32Array(N * N);
+  srand(kind === 'ward' ? 23 : 29); const N = TQ.n, g = fbm(N, 4, 6), peel = fbm(N, 8, 5, .55), fine = fbm(N, 48, 2), drip = new Float32Array(N * N);
   // 흘러내린 물 자국: 위에서 아래로 번지는 세로 줄
   for (let k = 0; k < 9; k++) { const x0 = (rnd() * N) | 0, w = 2 + rnd() * 10, len = (.2 + rnd() * .7) * N, y0 = rnd() * N * .3; for (let y = y0; y < y0 + len; y++) for (let x = -w; x <= w; x++) { const xx = ((x0 + x + Math.sin(y * .02) * 3) | 0 + N) % N, yy = (y | 0) % N, f = (1 - Math.abs(x) / w) * (1 - (y - y0) / len); drip[yy * N + xx] = Math.max(drip[yy * N + xx], f); } }
   const paint = kind === 'ward' ? [.56, .62, .54] : [.50, .50, .47], band = kind === 'ward' ? [.30, .36, .33] : [.28, .27, .25], plaster = [.52, .48, .42];
@@ -166,3 +167,29 @@ export function paperTex(lines) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export { rnd };
+// ---------- 새 장(수술 병동·예배당·묘실)의 무늬 ----------
+// 벽돌·타일·돌: 줄눈으로 나뉜 조각. o = {nx, ny, off(어긋나게), g(줄눈 굵기), a, b(두 색), line, dirt, bump, seed, chip}
+export function blockSet(o) {
+  srand(o.seed || 71); const N = 512, nz = fbm(N, 4, 5), fine = fbm(N, 32, 3), st = fbm(N, 3, 4), h = new Float32Array(N * N), tone = Array.from({length: o.nx * o.ny}, () => rnd()), g = o.g ?? .03;
+  const albedo = toTex(N, (i, x, y) => {
+    const fy = y / N * o.ny, r = fy | 0, fx = (x / N * o.nx + (o.off && r % 2 ? .5 : 0)) % o.nx, c = fx | 0, u = fx - c, v = fy - r, w = g * (1 + (fine[i] - .5) * (o.rough || 0) * 4), e = Math.min(u * (o.ny / o.nx > 1 ? 1 : 1), 1 - u, (v), (1 - v)), line = e < w;
+    let q = mixc(o.a, o.b, tone[r * o.nx + c] * .7 + nz[i] * .3); q = mixc(q, [q[0] * .7, q[1] * .7, q[2] * .7], fine[i] * (o.fine ?? .4));
+    q = mixc(q, o.dirt || [.16, .14, .11], clamp((st[i] - .5) * 3) * (o.dk ?? .6)); if (line) q = mixc(o.line || [.1, .1, .09], q, .15);
+    h[i] = line ? 0 : .7 + fine[i] * (o.bump ?? .1) + tone[r * o.nx + c] * (o.step ?? .06); return q; });
+  const rough = toTex(N, i => { const v = (o.r ?? .75) + nz[i] * .2 + clamp((st[i] - .5) * 2) * .2 - (h[i] ? 0 : -.1); return [v, v, v]; }, false);
+  return {albedo, normal: normalTex(N, h, o.k || 9), rough};
+}
+// 눈 덮인 마당: 눈 사이로 흙과 마른 풀이 드러난다
+export function groundSet() {
+  srand(83); const N = 512, a = fbm(N, 4, 6), f = fbm(N, 40, 3), h = new Float32Array(N * N);
+  const albedo = toTex(N, i => { const s = clamp((a[i] - .42) * 7 + (f[i] - .5) * 1.5); h[i] = s * .5 + f[i] * .4; return mixc(mixc([.13, .11, .08], [.2, .19, .12], f[i]), [.62, .66, .72], s); });
+  return {albedo, normal: normalTex(N, h, 7), rough: toTex(N, i => { const v = .75 + f[i] * .25; return [v, v, v]; }, false)};
+}
+// 산울타리: 엉킨 잎
+export function hedgeSet() {
+  srand(89); const N = 256, a = fbm(N, 26, 3, .7), b = fbm(N, 6, 3), h = new Float32Array(N * N);
+  const albedo = toTex(N, i => { const k = clamp((a[i] - .3) * 2); h[i] = a[i]; return mixc([.015, .02, .012], mixc([.1, .14, .07], [.22, .2, .12], b[i]), k); });
+  return {albedo, normal: normalTex(N, h, 9), rough: toTex(N, () => [.95, .95, .95], false)};
+}
+// 캔버스에 그린 그림을 무늬로
+export function drawTex(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }

@@ -1,0 +1,31 @@
+// 괴물마다: 알아채는지, 약속한 대처법이 통하는지, 안 통하게 하면 잡히는지
+export default async({ev,shot,wait})=>{
+ let bad=0;const ok=(n,v,x='')=>{console.log(v?'  ok ':'FAIL ',n,x);if(!v)bad++};
+ await ev(`document.getElementById('warnOk').click();BW.hold=true;document.getElementById('start').click();document.getElementById('fade').style.display='none';1`);
+ const run=async s=>{for(let k=0;k<s*30;k+=30)await ev(`for(let i=0;i<30;i++)BW.step(1/30);1`)};
+ const J=async x=>JSON.parse(await ev(`JSON.stringify(${x})`));
+ const lv=async l=>{await ev(`BW.G.setRun(1);BW.G.story.going=0;BW.G.story.startAt('${l}');1`);await run(8);await ev(`BW.G.story.evT=1e9;BW.G.story.fired.nave=1;1`)};
+ const put=(x,z,yaw,k={})=>ev(`(()=>{const G=BW.G,P=G.P,s=G.story;s.hideAll();s.hold={};G.killTok=null;G.state='play';P.dead=false;P.hidden=null;document.getElementById('dead').classList.add('hidden');G.grace=0;P.pos.set(${x},0,${z});P.vel.set(0,0,0);P.yaw=${yaw};P.pitch=0;P.torch=${!!k.torch};P.stam=1;for(const q in BW.inp.keys)BW.inp.keys[q]=false;return 1})()`);
+ const key=(k,v)=>ev(`BW.inp.keys.${k}=${v};1`);
+ const S=(k,c)=>J(`{st:BW.G.story.${k}.st,on:BW.G.story.${k}.on,p:[+BW.G.C.${c}.obj.position.x.toFixed(1),+BW.G.C.${c}.obj.position.z.toFixed(1)],me:[+BW.G.P.pos.x.toFixed(1),+BW.G.P.pos.z.toFixed(1)],s:BW.G.state}`);
+ // ---- 집도의
+ await lv('OR');await put(30,11,1.57,{torch:1});await ev(`BW.G.story.startSurgeon(new BW.G.THREE.Vector3(22,0,11));BW.G.C.surgeon.obj.rotation.y=1.57;1`);await run(1);let a=await S('surg','surgeon');ok('집도의: 보면 쫓는다',a.st==='chase',JSON.stringify(a));const x0=a.p[0];await ev(`BW.G.P.yaw=1.57;1`);await run(1);await ev(`BW.draw();1`);await shot('m_surgeon');await run(1);a=await S('surg','surgeon');ok('집도의: 뛰지 않는다',(a.p[0]-x0)/2<2.3&&(a.p[0]-x0)/2>1.2,((a.p[0]-x0)/2).toFixed(2)+' m/s');
+ await ev(`BW.G.P.pos.set(34,0,28);BW.G.story.ask('bell',1);1`);await run(1);a=await S('surg','surgeon');ok('집도의: 벨 소리로 간다',a.st==='bell'||a.st==='work',a.st);await run(12);a=await S('surg','surgeon');ok('집도의: 벨 앞까지',Math.hypot(a.p[0]-26,a.p[1]-6)<2||/round|work/.test(a.st),JSON.stringify(a));
+ await put(20,11,0);await ev(`BW.G.story.startSurgeon(new BW.G.THREE.Vector3(14,0,11),'chase');1`);await run(5);ok('집도의: 가만있으면 잡힌다',await ev(`BW.G.state!=='play'&&BW.G.jumpWho==='surgeon'`));
+ await put(8,37,0);await ev(`BW.G.hide(BW.G.lv.hides.find(h=>h.z>40));BW.G.story.startSurgeon(new BW.G.THREE.Vector3(8,0,37),'chase');1`);await run(4);ok('집도의: 숨어도 열어 본다',await ev(`BW.G.state!=='play'`));
+ // ---- 조문객
+ await lv('CH');const M=`BW.G.story.startMourner(new BW.G.THREE.Vector3(21.5,0,19.5),[[21.5,19.5],[24.5,28],[24.5,8.5]])`;
+ await put(24.5,20.5,0);await ev(M+';1');await key('KeyC',true);await key('KeyW',true);await run(1.5);await key('KeyW',false);await run(3);a=await S('mourn','mourner');ok('조문객: 앉아서 걸으면 안 깬다',a.st==='weep',JSON.stringify(a));await key('KeyC',false);await run(1);await ev(`BW.G.P.torch=true;BW.G.P.hasTorch=true;BW.G.P.pitch=-.25;BW.step(.03);BW.draw();1`);await shot('m_mourner');
+ await put(24.5,28,0);await ev(M+';1');await key('KeyW',true);await key('ShiftLeft',true);await ev(`BW.G.P.yaw=0;1`);let seen='';for(let i=0;i<20&&!/rise|rage/.test(seen);i++){await ev(`for(let i=0;i<4;i++)BW.step(1/30);1`);seen+=(await S('mourn','mourner')).st+(await ev(`BW.G.P.noise.toFixed(1)+'/'+BW.G.story.mourn.wake.toFixed(2)`))+' '}await key('KeyW',false);await key('ShiftLeft',false);for(let i=0;i<40&&!/rage/.test(seen);i++){await ev(`for(let i=0;i<6;i++)BW.step(1/30);1`);seen+=(await S('mourn','mourner')).st+' ';if(/rise/.test(seen)&&!/rage/.test(seen))await ev(`BW.G.P.pos.x+=.01;BW.G.story.mourn.t+=0;1`)}ok('조문객: 뛰면 깨어난다',/rise|rage/.test(seen),seen.slice(-60));
+ await run(9);ok('조문객: 멈춰 서면 지나간다',await ev(`BW.G.state`)==='play'&&/sniff|leave|weep/.test((await S('mourn','mourner')).st),JSON.stringify(await S('mourn','mourner')));
+ await put(28,19.5,1.57);await ev(M+`;BW.G.story.mourn.st='rise';BW.G.story.mourn.t=0;1`);for(let i=0;i<14;i++){await key('KeyW',true);await ev(`BW.G.P.yaw+=1.57;for(let i=0;i<20;i++)BW.step(1/30);1`)}await key('KeyW',false);ok('조문객: 계속 움직이면 잡힌다',await ev(`BW.G.state!=='play'&&BW.G.jumpWho==='mourner'`),JSON.stringify(await S('mourn','mourner')));
+ // ---- 기는 자
+ await lv('CR');await put(21.5,18.5,1.57);await ev(`BW.G.story.startCrawler(new BW.G.THREE.Vector3(12.5,0,20),0);1`);await run(2);a=await S('crawl','crawler');ok('기는 자: 다가온다',/stalk|coil|lunge/.test(a.st),JSON.stringify(a));
+ await ev(`BW.G.P.torch=true;BW.G.P.hasTorch=true;1`);seen='';for(let i=0;i<60&&!/flee/.test(seen);i++){await ev(`{const o=BW.G.C.crawler.obj.position,P=BW.G.P;P.yaw=Math.atan2(-(o.x-P.pos.x),-(o.z-P.pos.z));P.pitch=-Math.atan2(1.2,Math.hypot(o.x-P.pos.x,o.z-P.pos.z));for(let i=0;i<5;i++)BW.step(1/30)};1`);seen+=(await S('crawl','crawler')).st+' ';if(i===4){await ev('BW.draw();1');await shot('m_crawler')}}ok('기는 자: 비추면 물러난다',/flee/.test(seen)&&await ev(`BW.G.state`)==='play',seen.slice(-50));
+ await put(16.6,19.4,0);await ev(`BW.G.flags.br1=1;BW.G.story.ch().sync(BW.G.story);BW.G.story.startCrawler(new BW.G.THREE.Vector3(24,0,20),0);1`);await run(20);ok('기는 자: 화로 곁은 안전하다',await ev(`BW.G.state`)==='play');
+ await put(23.5,19,0);await ev(`BW.G.flags.br1=0;BW.G.story.ch().sync(BW.G.story);BW.G.story.startCrawler(new BW.G.THREE.Vector3(18,0,20),0);BW.G.story.crawl.st='stalk';1`);await run(8);ok('기는 자: 어둠 속에 가만있으면 잡힌다',await ev(`BW.G.state!=='play'&&BW.G.jumpWho==='crawler'`),JSON.stringify(await S('crawl','crawler')));
+ // ---- 옛 괴물도 그대로인가
+ await ev(`BW.G.flags={};BW.G.story.fired={glimpse:1,crawl:1,bath:1};BW.G.setLevel('B1');1`);await put(10,9,-1.57,{torch:1});await ev(`BW.G.story.startNurse(new BW.G.THREE.Vector3(17.6,0,9));BW.G.story.evT=1e9;1`);await run(1.3);a=await S('nurse','nurse');ok('간호사: 비추면 달려든다',a.st==='charge',JSON.stringify(a));await ev(`BW.G.P.torch=false;1`);for(let i=0;i<7;i++)await ev(`for(let i=0;i<3;i++)BW.step(1/30);1`);a=await S('nurse','nurse');ok('간호사: 불을 끄면 멈춘다',a.st==='stun'&&a.s==='play',JSON.stringify(a));
+ await put(10,9,-1.57,{torch:1});await ev(`BW.G.story.startHunt(new BW.G.THREE.Vector3(18,0,9));BW.G.C.long.obj.rotation.y=-1.57;1`);await run(1);a=await S('hunt','long');ok('키다리: 보면 쫓는다',a.st==='chase',a.st);
+ console.log(bad?`실패 ${bad}개`:'모두 통과');
+}

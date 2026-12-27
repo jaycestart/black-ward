@@ -69,7 +69,7 @@ export function ambient(o) {
 
 // ---------- 효과음 ----------
 export const S = {
-  step(run, crouch, surf) { if (!ok()) return; const t = ctx.currentTime, d = out(null, .25), v = crouch ? .12 : run ? .6 : .32; nz(t, .09, d, surf ? 700 : 1400, 1.2, 'bandpass', v); osc(t, .08, d, 90, 'sine', v * .6, 50); },
+  step(run, crouch, surf, snow) { if (!ok()) return; const t = ctx.currentTime, d = out(null, snow ? .05 : .25), v = crouch ? .12 : run ? .6 : .32; if (snow) { for (let i = 0; i < 4; i++) nz(t + i * .03, .07, d, 2600 + rnd() * 2200, 1.5, 'bandpass', v * .7, .008); return; } nz(t, .09, d, surf ? 700 : 1400, 1.2, 'bandpass', v); osc(t, .08, d, 90, 'sine', v * .6, 50); },
   friendStep(p, run) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .3); nz(t, .09, d, 1100, 1.2, 'bandpass', run ? .55 : .3); osc(t, .08, d, 90, 'sine', run ? .3 : .18, 50); },
   monStep(p, heavy = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .8); osc(t, .25, d, 70, 'sine', 1.2 * heavy, 38); nz(t, .14, d, 700, 1.5, 'bandpass', .9 * heavy); if (rnd() < .35) nz(t + .05, .5, d, 3500, 6, 'bandpass', .25, .1); },
   drag(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .7), n = nz(t, 1.1, d, 2600, 9, 'bandpass', .35, .3); n.fl.frequency.linearRampToValueAtTime(3800, t + 1); },
@@ -110,5 +110,21 @@ export const S = {
   knock(p, n = 3) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .9); for (let i = 0; i < n; i++) { osc(t + i * .32, .2, d, 110, 'sine', .9, 70); nz(t + i * .32, .08, d, 700, 2, 'bandpass', .6); } },
   glass(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .9); for (let i = 0; i < 14; i++) osc(t + rnd() * .3, .3 + rnd() * .6, d, 2000 + rnd() * 5000, 'sine', .08); nz(t, .5, d, 5000, 1, 'highpass', .6); },
   ring(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .6); for (let i = 0; i < 2; i++) for (let k = 0; k < 16; k++) osc(t + i * .55 + k * .025, .022, d, k % 2 ? 980 : 1180, 'square', .07); },
+  // ---- 새 장의 소리 ----
+  slosh() { if (!ok()) return; const t = ctx.currentTime, d = out(null, .5), n = nz(t, .45, d, 500, 1.2, 'bandpass', .5, .08); n.fl.frequency.linearRampToValueAtTime(1300, t + .4); },
+  sloshAt(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .7), n = nz(t, .6, d, 400, 1.2, 'bandpass', .8, .1); n.fl.frequency.linearRampToValueAtTime(1100, t + .5); },
+  callbell(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .8, 3); for (let i = 0; i < 6; i++) { osc(t + i * .9, .35, d, 880, 'triangle', .5); osc(t + i * .9 + .36, .45, d, 698, 'triangle', .5); } },
+  cry(p, k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .9, 2.2), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1050; bp.Q.value = 2.2; bp.connect(d); const n = 3 + (rnd() * 2 | 0); for (let i = 0; i < n; i++) { const a = t + i * .42 + rnd() * .08, f = 520 - i * 38 + rnd() * 40, o = osc(a, .38, bp, f * 1.12, 'sawtooth', .34 * k, f * .82, .05), v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 6.5; vg.gain.value = 16; v.connect(vg); vg.connect(o.o.frequency); v.start(a); v.stop(a + .45); } nz(t + n * .42 + .15, .7, d, 1500, 2, 'bandpass', .16 * k, .4); },
+  toll(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p || null, 1, 8); for (const [m, g, l] of [[1, .55, 6], [2.01, .3, 4.5], [2.4, .24, 4], [3.02, .16, 3], [4.2, .1, 2], [.5, .45, 7]]) osc(t, l, d, 146 * m, 'sine', g, null, .004); nz(t, .08, d, 2600, 1, 'bandpass', .5, .001); },
+  pipe(i, len = 2.6) { if (!ok()) return; const t = ctx.currentTime, d = out(null, 1.4); for (const k of i) for (const h of [1, 2, 3, 4]) osc(t, len, d, 110 * Math.pow(2, k / 12) * h, 'sine', .11 / h, null, .12); },
+  hiss(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .6, 2), n = nz(t, 1.1, d, 5200, .8, 'bandpass', 1, .03); n.fl.frequency.linearRampToValueAtTime(2600, t + 1); osc(t, .7, d, 640, 'sawtooth', .12, 260, .03); },
+  scuff(p, k = 1) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .6); nz(t, .2, d, 900, 1.5, 'bandpass', .7 * k, .03); osc(t, .1, d, 95, 'sine', .5 * k, 50); },
+  scrape(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .9, 2), n = nz(t, 1.3, d, 3600, 14, 'bandpass', .9, .12); n.fl.frequency.linearRampToValueAtTime(5200, t + .6); n.fl.frequency.linearRampToValueAtTime(3000, t + 1.25); const m = nz(t, 1.2, d, 7400, 20, 'bandpass', .4, .1); m.fl.frequency.linearRampToValueAtTime(8800, t + 1); },
+  ignite(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p || null, .5), n = nz(t, .9, d, 400, .7, 'bandpass', .9, .06); n.fl.frequency.linearRampToValueAtTime(1600, t + .3); nz(t, .12, d, 5000, 2, 'bandpass', .4, .004); },
+  grind(p, dur = 2.4) { if (!ok()) return; const t = ctx.currentTime, d = out(p || null, .9, 2); nz(t, dur, d, 220, 1.2, 'bandpass', 1.4, .2); nz(t, dur, d, 900, 4, 'bandpass', .35, .3); osc(t, dur, d, 48, 'sawtooth', .22, 42, .2); },
+  drain(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p || null, .9, 3), n = nz(t, 5, d, 700, 1, 'bandpass', .8, .6); n.fl.frequency.linearRampToValueAtTime(260, t + 4.8); for (let i = 0; i < 18; i++) osc(t + 1 + rnd() * 3.6, .12, d, 200 + rnd() * 260, 'sine', .25, 480); },
+  wind() { if (!ok()) return; const t = ctx.currentTime, d = out(null, .7), n = nz(t, 3, d, 380, 2.5, 'bandpass', .9, .7); n.fl.frequency.linearRampToValueAtTime(900, t + 1.2); n.fl.frequency.linearRampToValueAtTime(320, t + 2.9); },
+  flat() { if (!ok()) return; const t = ctx.currentTime, d = out(null, .6), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.09, t); g.gain.setValueAtTime(.09, t + 3.4); g.gain.linearRampToValueAtTime(0, t + 4.6); o.connect(g); g.connect(d); o.start(t); o.stop(t + 4.7); },
+  peep(p) { if (!ok()) return; const t = ctx.currentTime, d = out(p, .4); osc(t, .1, d, 880, 'sine', .16); },
   flick() { if (!ok()) return; const t = ctx.currentTime, d = out(null, .1); nz(t, .03, d, 4000, 2, 'bandpass', .2, .001); },
 };

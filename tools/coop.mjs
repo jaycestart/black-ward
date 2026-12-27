@@ -43,6 +43,6 @@ export default async({p,wait})=>{
  await A.ev(`BW.G.story.items.find(i=>i.key==='f_laundry').inter.use();1`);await run(.5);a=await st(A);b=await st(B);ok('퓨즈 셋을 함께',a.inv.fuse===3&&b.inv.fuse===3,JSON.stringify([a.inv,b.inv]));
  await use(A,'s','퓨즈 끼우기');await run(.4);ok('끼운 퓨즈가 친구에게',await B.ev(`BW.G.story.slotsOn`)===3);await use(B,'l','레버');await run(2.5);ok('전기가 둘 다',await A.ev(`!!BW.G.powerOn`)&&await B.ev(`!!BW.G.powerOn`));
  await A.ev(`BW.G.story.hunt.on=false;BW.G.C.long.obj.visible=false;1`);await go(A,23,31.4);await go(B,20,29);await run(1.5);ok('다 타야 함',await A.ev(`!BW.G.story.cab()`));await go(B,24,31.4);await run(.6);ok('다 탔다',await A.ev(`BW.G.story.cab()`),JSON.stringify([await st(A),await st(B)]));await use(B,'1','1층 버튼');
- await run(16);ok('둘 다 탈출',await A.ev(`BW.G.state`)==='end'&&await B.ev(`BW.G.state`)==='end');await B.shot('c_end');}
+ await run(23);ok('둘 다 수술 병동으로',await A.ev(`BW.G.lvName+BW.G.state`)==='ORplay'&&await B.ev(`BW.G.lvName+BW.G.state`)==='ORplay');await B.shot('c_or');}
  console.log(bad?`실패 ${bad}개`:'모두 통과');
 }
