@@ -24,4 +24,8 @@
 <div id="dead" class="scr hidden"><div class="box"><h2 class="red">죽었다</h2><button id="retry">다시</button></div></div>
 <div id="end" class="scr hidden"><div class="box"><h1>탈출</h1><p id="endT"></p><p class="dim small">캐릭터·동작: Quaternius (CC0) · 그래픽: three.js (MIT) · 모든 소리와 무늬는 코드로 만들었습니다</p><button id="again">처음으로</button></div></div>
 <div id="load" class="scr"><div class="box"><h1>검은 병동</h1><p id="ld" class="dim">병원을 짓는 중…</p></div></div>
+<script>
+/* RIFTARC 통합 계정: 첫 화면에 로그인 단추를 띄우고, 논 시간과 탈출 기록을 센다 */
+{const s=document.createElement('script');s.src=(/^(jaycestart\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname)?'':'https://jaycestart.github.io')+'/riftarc/account.js?v=5';s.onload=()=>PV.pillWhen(()=>document.getElementById('warn').classList.contains('hidden')&&!document.getElementById('title').classList.contains('hidden'));document.head.append(s)}
+</script>
 <script src="vendor/peerjs.min.js"></script><script type="module" src="src/main.js"></script></body></html>

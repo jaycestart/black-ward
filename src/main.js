@@ -183,7 +183,7 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     let p = G.lv.def.spawn, yaw = G.lvName === 'F4' ? G.lv.def.yaw : Math.PI; if (G.lvName === 'F4' && F.key) p = V(28.5, 0, 17.5); if (G.lvName === 'B1' && F.power) p = V(story.gen.position.x, 0, story.gen.position.z + 1.6);
     G.placePlayer(G.spot(p), yaw); story.restore('co'); G.grace = 5; G.state = 'play'; await G.wait(.4); G.fade(0, 1.2);
   };
-  G.win = async () => { G.state = 'end'; document.exitPointerLock?.(); const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60); $('endT').innerHTML = `걸린 시간 ${m}분 ${s}초 · 죽은 횟수 ${G.deaths}번<br>엘리베이터 문이 열리자 차가운 밤공기가 들어왔다.<br>등 뒤에서, 아주 멀리, 무언가 계단을 오르는 소리가 났다.`; localStorage.removeItem('bw_save'); show('end'); };
+  G.win = async () => { G.state = 'end'; window.PV&&PV.play&&PV.play({ w: 1, v: Math.max(100, 10000 - G.playT * 4 - G.deaths * 300) }); document.exitPointerLock?.(); const m = Math.floor(G.playT / 60), s = Math.floor(G.playT % 60); $('endT').innerHTML = `걸린 시간 ${m}분 ${s}초 · 죽은 횟수 ${G.deaths}번<br>엘리베이터 문이 열리자 차가운 밤공기가 들어왔다.<br>등 뒤에서, 아주 멀리, 무언가 계단을 오르는 소리가 났다.`; localStorage.removeItem('bw_save'); show('end'); };
 
   G.coop = new Coop(G); const story = new Story(G); G.story = story;
 
