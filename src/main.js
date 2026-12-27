@@ -1,4 +1,5 @@
 // 검은 병동 — 1인칭 공포. 엔진: 화면·플레이어·손전등·조명·상호작용·숨기·죽음·저장 지점
+import {gpuWatch} from './gpuwatch.js';
 import * as THREE from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -286,10 +287,11 @@ void main(){vec2 c=vUv-.5;float r=dot(c,c);vec2 uv=.5+c*(1.-.05*r-fear*.05*r+sin
     BW.ms = dt * 1000;
   };
   const draw = () => post.render();
-  // 느리면 화면 해상도를 낮춘다
+  // 그래픽이 버거우면 화면 해상도를 낮춘다
+  const GW = gpuWatch(() => R.getContext()); GW.q = () => BW.q || 1;
   let acc = 0, n = 0, last = performance.now();
-  const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (BW.hold) return; step(Math.min(raw, .05)); draw();
-    if (raw < .25) { acc += raw; n++; if (n >= 60) { const ms = acc / n * 1000; BW.fps = 1000 / ms; acc = n = 0; if (ms > 28 && (BW.q || 1) > .72) { BW.q = (BW.q || 1) * .9; size(); } else if (ms < 15 && (BW.q || 1) < 1) { BW.q = Math.min(1, (BW.q || 1) * 1.05); size(); } } } };
+  const loop = now => { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (BW.hold) return; step(Math.min(raw, .05)); GW.begin(); draw(); GW.end();
+    if (raw < .25) { acc += raw; n++; if (n >= 60) { const ms = acc / n * 1000; BW.fps = 1000 / ms; acc = n = 0; if ((BW.q || 1) > .72 && ms > 24 && GW.heavy(ms)) { BW.q = (BW.q || 1) * .9; size(); } else if ((BW.q || 1) < 1 && GW.room(ms, 1.11)) { BW.q = Math.min(1, (BW.q || 1) * 1.05); size(); } } } };
   // 창을 가려도 같이 하는 동안에는 세상이 멈추지 않게 한다
   const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], {type: 'text/javascript'}))); let hidT = 0;
   tick.onmessage = () => { const now = performance.now(); if (G.coop.on && document.hidden && !BW.hold) { step(Math.min(.1, (now - hidT) / 1000 || .05)); last = now; } hidT = now; };
